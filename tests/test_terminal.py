@@ -63,21 +63,18 @@ class TerminalTest(unittest.TestCase):
         def unavailable(_):
             raise ProviderUnavailable
 
+        def mismatched(device_id: str) -> Inventory:
+            return map_inventory({"device_id": "unexpected"}, device_id)
+
+        def malformed(device_id: str) -> Inventory:
+            payload = {"device_id": device_id, "agent_version": 42}
+            return map_inventory(payload, device_id)
+
         for lookup, expected in (
             (missing, "404 Not Found"),
             (unavailable, "503 Service Unavailable"),
-            (
-                lambda device_id: map_inventory(
-                    {"device_id": "unexpected"}, device_id
-                ),
-                "502 Bad Gateway",
-            ),
-            (
-                lambda device_id: map_inventory(
-                    {"device_id": device_id, "agent_version": 42}, device_id
-                ),
-                "502 Bad Gateway",
-            ),
+            (mismatched, "502 Bad Gateway"),
+            (malformed, "502 Bad Gateway"),
         ):
             with self.subTest(expected=expected):
                 status, _ = request(create_app(lookup), "/api/terminal")
@@ -100,9 +97,8 @@ class TerminalTest(unittest.TestCase):
         data = json.loads(body)
         self.assertEqual(data["source"], "test_adapter")
         self.assertEqual(data["device_reported_at"], report_time.isoformat())
-        self.assertEqual(
-            observations()[-1][1:], (report_time, "test_adapter", "Windows 10")
-        )
+        expected = (report_time, "test_adapter", "Windows 10")
+        self.assertEqual(observations()[-1][1:], expected)
 
         status, body = request(create_app(lookup), "/")
         self.assertEqual(status, "200 OK")
