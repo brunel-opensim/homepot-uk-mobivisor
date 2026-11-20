@@ -1,6 +1,7 @@
 # Contributing
 
-Create a feature branch from `main` and open a pull request for review.
+Create a feature branch from `main` and open a pull request for review. Python
+tooling lives in `tools/`; shell helpers live in `scripts/`.
 
 ## Run checks before pushing
 
@@ -20,7 +21,7 @@ go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
 Ensure the Go binary directory (normally `go env GOPATH` followed by `/bin`) is on your PATH. Run:
 
 ```sh
-python scripts/check.py
+python tools/check.py
 ```
 
 The command validates workflows with actionlint and checks Python formatting with
@@ -30,18 +31,30 @@ then runs the PostgreSQL and application tests.
 
 ## Run integration tests locally
 
-From the repository root, point the standard PostgreSQL connection settings
-at a fresh, dedicated test database. The application tests write observation
-records to that database. They are integration tests rather than isolated unit
-tests: they share database state and compare against previously stored rows,
-so use a fresh database and do not run them in parallel against the same one.
+Use `scripts/with-project-db.sh` for database commands so this project never
+inherits connection settings from HOMEPOT Client or other local work. The
+wrapper pins `PGUSER` and `PGDATABASE` to the dedicated role and database for
+this repository and clears other `PG*` variables.
+
+From the repository root, apply the migration, schema smoke test and seed to
+that database, then run the suite through the wrapper. The application tests
+write observation records to that database. They are integration tests rather
+than isolated unit tests: they share database state and compare against
+previously stored rows, so use a fresh database and do not run them in
+parallel against the same one.
 
 ```sh
-psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_initial.sql
-psql -X -v ON_ERROR_STOP=1 -f db/tests/initial_schema.sql
-psql -X -v ON_ERROR_STOP=1 -f db/seed/demo.sql
-python -m unittest discover -s tests
+sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_initial.sql
+sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/tests/initial_schema.sql
+sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/seed/demo.sql
+sh scripts/with-project-db.sh python -m unittest discover -s tests
 ```
+
+The defaults are `homepot_mobivisor_user` and `homepot_mobivisor`. Override
+them with `HOMEPOT_MOBIVISOR_PGUSER` and `HOMEPOT_MOBIVISOR_PGDATABASE` if your
+local names differ; `HOMEPOT_MOBIVISOR_PGHOST`, `HOMEPOT_MOBIVISOR_PGPORT` and
+`HOMEPOT_MOBIVISOR_PGPASSWORD` are available for non-local connections. Keep
+the HOMEPOT Client database untouched.
 
 ## Release versioning
 

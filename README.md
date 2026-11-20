@@ -53,6 +53,11 @@ PostgreSQL uses the standard libpq `PG*` variables; no separate database URL is
 required. Changing the site or device settings requires a matching row in the
 database, and the stub provider only answers the configured demo device ID.
 
+When other projects on the same machine use PostgreSQL, prefix local database
+commands with `sh scripts/with-project-db.sh`. It pins this project's `PGUSER`
+and `PGDATABASE` and clears inherited `PG*` settings; see the
+[contributor guide](CONTRIBUTING.md#run-integration-tests-locally).
+
 ## Reading the dashboard
 
 - `Lookup time (UTC)` is `observed_at`: when the UK API fetched the data.
