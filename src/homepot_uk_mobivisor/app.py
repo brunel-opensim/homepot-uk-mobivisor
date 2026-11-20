@@ -108,7 +108,8 @@ def create_app(lookup=lookup_demo_device):
         content_type = "text/plain; charset=utf-8"
         if path == "/api/terminal":
             content_type = "application/json"
-            body = json.dumps(observation if observation is not None else {"error": message})
+            data = observation if observation is not None else {"error": message}
+            body = json.dumps(data)
         elif observation is not None:
             content_type = "text/html; charset=utf-8"
             body = render_dashboard(observation)
