@@ -8,7 +8,7 @@ Use Python 3.12. Create and activate a virtual environment, then install Ruff:
 
 ```sh
 python -m venv .venv
-python -m pip install -r requirements-dev.txt
+python -m pip install -r requirements.txt
 ```
 
 Install actionlint 1.7.7 and put it on your PATH. With Go installed:
