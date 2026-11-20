@@ -33,8 +33,10 @@ class DeviceProvider(Protocol):
         ...
 
 
-def lookup_demo_device(device_id: str) -> Inventory:
-    if device_id != "demo-pos-1":
+def lookup_demo_device(
+    device_id: str, *, expected_device_id: str = "demo-pos-1"
+) -> Inventory:
+    if device_id != expected_device_id:
         raise DeviceMissing
     return map_inventory(
         {
