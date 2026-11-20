@@ -10,8 +10,10 @@ ROOT = Path(__file__).resolve().parents[1]
 def main() -> int:
     commands = (
         ("actionlint",),
-        (sys.executable, "-m", "ruff", "check", "."),
-        (sys.executable, "-m", "ruff", "format", "--check", "."),
+        (sys.executable, "-m", "black", "--check", "scripts", "src", "tests"),
+        (sys.executable, "-m", "flake8", "scripts", "src", "tests"),
+        (sys.executable, "-m", "isort", "--check-only", "scripts", "src", "tests"),
+        (sys.executable, "-m", "mypy", "scripts", "src", "tests"),
     )
     for command in commands:
         try:
