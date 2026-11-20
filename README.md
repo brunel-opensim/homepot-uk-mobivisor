@@ -65,6 +65,7 @@ The prototype reads its settings from the environment. Copy the values from
 | `HOMEPOT_PROVIDER_DEVICE_ID` | `demo-pos-1` | MobiVisor device ID seeded for that site. |
 | `HOMEPOT_HOST` | `127.0.0.1` | Loopback listener host. |
 | `HOMEPOT_PORT` | `8000` | Listener port. |
+| `HOMEPOT_LOG_DIR` | `logs` | Directory for the rotating log file. |
 
 The wrapper pins `PGUSER` and `PGDATABASE` to this project and clears inherited
 `PG*` settings. Override them with `HOMEPOT_MOBIVISOR_PGUSER`,
@@ -72,6 +73,15 @@ The wrapper pins `PGUSER` and `PGDATABASE` to this project and clears inherited
 `HOMEPOT_MOBIVISOR_PGPORT` and `HOMEPOT_MOBIVISOR_PGPASSWORD` if needed.
 Changing the site or device settings requires a matching row in the database,
 and the stub provider only answers the configured demo device ID.
+
+## Logging
+
+The app logs to the console and to a rotating `logs/app.log` (up to three
+backups). Set `HOMEPOT_LOG_DIR` to move the file. Records cover startup
+settings, each request and its status, successful observations with source and
+timestamps, and lookup, provider and database failures. Credentials and raw
+provider payloads are not logged. Log files are gitignored; `logs/.gitkeep`
+keeps the directory in the repository.
 
 ## Reading the dashboard
 

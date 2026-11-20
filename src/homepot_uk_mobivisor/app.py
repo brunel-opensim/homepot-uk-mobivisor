@@ -1,6 +1,7 @@
 """Local dashboard and API for one configured demo terminal."""
 
 import json
+import logging
 from datetime import UTC, datetime
 from html import escape
 from wsgiref.simple_server import make_server
@@ -8,6 +9,7 @@ from wsgiref.simple_server import make_server
 import psycopg
 
 from .config import Config, load_config
+from .logging_config import configure_logging
 from .mobivisor import (
     DeviceMissing,
     DeviceProvider,
@@ -17,8 +19,15 @@ from .mobivisor import (
     lookup_demo_device,
 )
 
+logger = logging.getLogger("homepot_uk_mobivisor.app")
+
 
 def observe_terminal(lookup: DeviceProvider, config: Config):
+    logger.debug(
+        "Resolving terminal site=%s device=%s",
+        config.site_slug,
+        config.provider_device_id,
+    )
     with psycopg.connect("", connect_timeout=5) as conn:
         terminal = conn.execute(
             """
@@ -29,6 +38,11 @@ def observe_terminal(lookup: DeviceProvider, config: Config):
             (config.site_slug, config.provider_device_id),
         ).fetchone()
         if terminal is None:
+            logger.warning(
+                "Terminal not found site=%s device=%s",
+                config.site_slug,
+                config.provider_device_id,
+            )
             raise DeviceMissing
         device_id, terminal_name, site_name, provider_id = terminal
         inventory = lookup(provider_id)
@@ -49,6 +63,19 @@ def observe_terminal(lookup: DeviceProvider, config: Config):
                 inventory.agent_version,
             ),
         )
+    logger.info(
+        "Observation recorded terminal=%s site=%s source=%s observed_at=%s "
+        "device_reported_at=%s",
+        terminal_name,
+        site_name,
+        inventory.source,
+        fetched_at.isoformat(),
+        (
+            inventory.device_reported_at.isoformat()
+            if inventory.device_reported_at is not None
+            else "unknown"
+        ),
+    )
     return {
         "terminal": terminal_name,
         "site": site_name,
@@ -96,6 +123,7 @@ dt {{ font-weight: 600; }} dd {{ margin: 0 0 .8rem; }}
 
 def create_app(lookup: DeviceProvider | None = None, config: Config | None = None):
     config = config if config is not None else load_config()
+    configure_logging(config.log_dir, console=False)
     if lookup is None:
 
         def demo_lookup(device_id: str) -> Inventory:
@@ -107,11 +135,12 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
 
     def application(environ, start_response):
         path = environ["PATH_INFO"]
+        method = environ["REQUEST_METHOD"]
         status = "200 OK"
         observation = None
         if path not in ("/", "/api/terminal"):
             status, message = "404 Not Found", "Page not found"
-        elif environ["REQUEST_METHOD"] != "GET":
+        elif method != "GET":
             status, message = "405 Method Not Allowed", "Use GET"
         else:
             try:
@@ -119,10 +148,21 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
             except DeviceMissing:
                 status, message = "404 Not Found", "Terminal not found"
             except InvalidResponse:
+                logger.warning(
+                    "Invalid provider response site=%s device=%s",
+                    config.site_slug,
+                    config.provider_device_id,
+                )
                 status, message = "502 Bad Gateway", "Invalid provider response"
             except ProviderUnavailable:
+                logger.exception(
+                    "Provider unavailable site=%s device=%s",
+                    config.site_slug,
+                    config.provider_device_id,
+                )
                 status, message = "503 Service Unavailable", "Provider unavailable"
             except psycopg.Error:
+                logger.exception("Database unavailable")
                 status, message = "503 Service Unavailable", "Database unavailable"
 
         content_type = "text/plain; charset=utf-8"
@@ -135,6 +175,7 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
             body = render_dashboard(observation)
         else:
             body = message
+        logger.info("%s %s -> %s", method, path, status)
         headers = [("Content-Type", content_type), ("Cache-Control", "no-store")]
         if status.startswith("405"):
             headers.append(("Allow", "GET"))
@@ -146,6 +187,15 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
 
 if __name__ == "__main__":
     config = load_config()
+    configure_logging(config.log_dir)
+    logger.info(
+        "Starting dashboard host=%s port=%s site=%s device=%s log_dir=%s",
+        config.host,
+        config.port,
+        config.site_slug,
+        config.provider_device_id,
+        config.log_dir,
+    )
     with make_server(config.host, config.port, create_app(config=config)) as server:
         print(f"Dashboard: http://{config.host}:{config.port}")
         server.serve_forever()
