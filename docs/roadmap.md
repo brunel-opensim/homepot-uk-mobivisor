@@ -9,8 +9,8 @@ The goal is a standalone operator dashboard and Python Integration API for manag
 | Repository and CI | Complete | [PR #1](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/1) established Python 3.12 and shared repository checks. |
 | Architecture and release conventions | Complete | [Architecture](architecture.md) and [contributor guide](../CONTRIBUTING.md) are on main. |
 | Initial PostgreSQL schema | Complete | [Database guide](../db/README.md) and migration checks on PostgreSQL 16. |
-| Read-only prototype | Next | Build with synthetic data. Dealdio's response is needed for live field mapping. |
-| Read-only deployment | Pending | Requires authorised test access and a confirmed device response. |
+| Read-only prototype | Complete | [PR #6](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/6) added the synthetic lookup, dashboard and PostgreSQL tests. [PR #7](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/7) added the typed provider interface and adapter tests. |
+| Read-only deployment | Pending | Requires Dealdio’s sanitised device response and authorised read-only test access. |
 | One verified device action | Pending | Requires confirmation of the supported action and result contract. |
 | AI-assisted status and action proposals | Planned | Builds on recorded evidence and the verified manual workflow. |
 
