@@ -73,7 +73,8 @@ def render_dashboard(observation):
 <style>
 body {{ margin: 3rem auto; padding: 0 1rem; max-width: 38rem;
         font: 1rem/1.6 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }}
-main {{ padding: 1.5rem; border: 1px solid #cbd5e1; border-radius: 12px; background: white; }}
+main {{ padding: 1.5rem; border: 1px solid #cbd5e1; border-radius: 12px;
+        background: white; }}
 dt {{ font-weight: 600; }} dd {{ margin: 0 0 .8rem; }}
 </style>
 <main><p>{site}</p><h1>{terminal}</h1>
