@@ -1,6 +1,8 @@
 """Synthetic provider and mapping for the read-only prototype."""
 
 from dataclasses import dataclass
+from datetime import datetime
+from typing import Protocol
 
 
 class DeviceMissing(Exception):
@@ -19,16 +21,29 @@ class InvalidResponse(ValueError):
 class Inventory:
     operating_system: str | None
     agent_version: str | None
+    source: str
+    device_reported_at: datetime | None = None
 
 
-def lookup_demo_device(device_id: str) -> dict[str, object]:
+class DeviceProvider(Protocol):
+    """Look up a terminal and return validated, provider-independent inventory."""
+
+    def __call__(self, device_id: str, /) -> Inventory:
+        """Return inventory or raise a domain error from this module."""
+        ...
+
+
+def lookup_demo_device(device_id: str) -> Inventory:
     if device_id != "demo-pos-1":
         raise DeviceMissing
-    return {
-        "device_id": device_id,
-        "operating_system": "Windows 11",
-        "agent_version": "0.1.0",
-    }
+    return map_inventory(
+        {
+            "device_id": device_id,
+            "operating_system": "Windows 11",
+            "agent_version": "0.1.0",
+        },
+        device_id,
+    )
 
 
 def map_inventory(payload: object, device_id: str) -> Inventory:
@@ -39,4 +54,4 @@ def map_inventory(payload: object, device_id: str) -> Inventory:
     version = payload.get("agent_version")
     if any(value is not None and not isinstance(value, str) for value in (os, version)):
         raise InvalidResponse
-    return Inventory(os, version)
+    return Inventory(os, version, source="mobivisor_stub")
