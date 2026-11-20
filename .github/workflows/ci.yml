@@ -20,7 +20,7 @@ jobs:
           POSTGRES_PASSWORD: ci-only-password
           POSTGRES_DB: homepot_test
         ports:
-          - '55432:5432'
+          - 5432/tcp
         options: >-
           --health-cmd "pg_isready -U postgres -d homepot_test"
           --health-interval 5s
@@ -45,7 +45,7 @@ jobs:
       - name: Verify PostgreSQL migration
         env:
           PGHOST: 127.0.0.1
-          PGPORT: '55432'
+          PGPORT: ${{ job.services.postgres.ports['5432'] }}
           PGUSER: postgres
           PGPASSWORD: ci-only-password
           PGDATABASE: homepot_test
