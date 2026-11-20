@@ -55,7 +55,7 @@ jobs:
           tar -xzf "$archive" actionlint
           echo "$bin_dir" >> "$GITHUB_PATH"
       - name: Check repository
-        run: python scripts/check.py
+        run: python tools/check.py
       - name: Verify PostgreSQL migration
         env:
           PGHOST: 127.0.0.1
