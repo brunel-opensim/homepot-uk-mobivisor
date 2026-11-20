@@ -24,7 +24,11 @@ class Inventory:
 def lookup_demo_device(device_id: str) -> dict[str, object]:
     if device_id != "demo-pos-1":
         raise DeviceMissing
-    return {"device_id": device_id, "operating_system": "Windows 11", "agent_version": "0.1.0"}
+    return {
+        "device_id": device_id,
+        "operating_system": "Windows 11",
+        "agent_version": "0.1.0",
+    }
 
 
 def map_inventory(payload: object, device_id: str) -> Inventory:
