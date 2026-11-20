@@ -5,8 +5,8 @@ from wsgiref.util import setup_testing_defaults
 
 import psycopg
 
-from homepot_uk_mobivisor.app import create_app
-from homepot_uk_mobivisor.mobivisor import (
+from homepot.mobivisor.app import create_app
+from homepot.mobivisor.provider import (
     DeviceMissing,
     Inventory,
     ProviderUnavailable,

@@ -41,7 +41,7 @@ device IDs and raw deployment payloads out of the browser, Git and CI logs.
 ## Implement the first endpoint
 
 - Reuse `DeviceProvider` and `Inventory` in
-  [mobivisor.py](../src/homepot_uk_mobivisor/mobivisor.py). Keep HTTP transport
+  [provider.py](../src/homepot/mobivisor/provider.py). Keep HTTP transport
   and wire mapping behind that interface. Resolve the target from the
   application's existing database mapping and use the stored provider ID as a
   single encoded URL path segment. Apply a bounded HTTP timeout.
