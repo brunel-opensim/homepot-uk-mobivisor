@@ -28,6 +28,19 @@ Black, linting with Flake8, import order with isort, and types with mypy.
 GitHub Actions runs the same command on pull requests and pushes to `main`,
 then runs the PostgreSQL and application tests.
 
+## Run integration tests locally
+
+From the repository root, point the standard PostgreSQL connection settings
+at a fresh, dedicated test database. The application tests write observation
+records to that database.
+
+```sh
+psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_initial.sql
+psql -X -v ON_ERROR_STOP=1 -f db/tests/initial_schema.sql
+psql -X -v ON_ERROR_STOP=1 -f db/seed/demo.sql
+PYTHONPATH=src python -m unittest discover -s tests
+```
+
 ## Release versioning
 
 Use `pyproject.toml` as the source of the project version. Use
