@@ -67,4 +67,4 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_initial.sql
           psql -X -v ON_ERROR_STOP=1 -f db/tests/initial_schema.sql
           psql -X -v ON_ERROR_STOP=1 -f db/seed/demo.sql
-          PYTHONPATH=src python -m unittest discover -s tests
+          python -m unittest discover -s tests

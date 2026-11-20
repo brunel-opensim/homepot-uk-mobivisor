@@ -32,13 +32,15 @@ then runs the PostgreSQL and application tests.
 
 From the repository root, point the standard PostgreSQL connection settings
 at a fresh, dedicated test database. The application tests write observation
-records to that database.
+records to that database. They are integration tests rather than isolated unit
+tests: they share database state and compare against previously stored rows,
+so use a fresh database and do not run them in parallel against the same one.
 
 ```sh
 psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_initial.sql
 psql -X -v ON_ERROR_STOP=1 -f db/tests/initial_schema.sql
 psql -X -v ON_ERROR_STOP=1 -f db/seed/demo.sql
-PYTHONPATH=src python -m unittest discover -s tests
+python -m unittest discover -s tests
 ```
 
 ## Release versioning

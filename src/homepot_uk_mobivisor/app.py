@@ -7,19 +7,18 @@ from wsgiref.simple_server import make_server
 
 import psycopg
 
+from .config import Config, load_config
 from .mobivisor import (
     DeviceMissing,
     DeviceProvider,
     InvalidResponse,
+    Inventory,
     ProviderUnavailable,
     lookup_demo_device,
 )
 
-SITE_SLUG = "demo-restaurant"
-PROVIDER_DEVICE_ID = "demo-pos-1"
 
-
-def observe_terminal(lookup: DeviceProvider):
+def observe_terminal(lookup: DeviceProvider, config: Config):
     with psycopg.connect("", connect_timeout=5) as conn:
         terminal = conn.execute(
             """
@@ -27,7 +26,7 @@ def observe_terminal(lookup: DeviceProvider):
             FROM devices JOIN sites ON sites.id = devices.site_id
             WHERE sites.slug = %s AND devices.mobivisor_device_id = %s
             """,
-            (SITE_SLUG, PROVIDER_DEVICE_ID),
+            (config.site_slug, config.provider_device_id),
         ).fetchone()
         if terminal is None:
             raise DeviceMissing
@@ -95,7 +94,17 @@ dt {{ font-weight: 600; }} dd {{ margin: 0 0 .8rem; }}
 <dt>Source</dt><dd>{source_label}</dd></dl></main></html>"""
 
 
-def create_app(lookup: DeviceProvider = lookup_demo_device):
+def create_app(lookup: DeviceProvider | None = None, config: Config | None = None):
+    config = config if config is not None else load_config()
+    if lookup is None:
+
+        def demo_lookup(device_id: str) -> Inventory:
+            return lookup_demo_device(
+                device_id, expected_device_id=config.provider_device_id
+            )
+
+        lookup = demo_lookup
+
     def application(environ, start_response):
         path = environ["PATH_INFO"]
         status = "200 OK"
@@ -106,7 +115,7 @@ def create_app(lookup: DeviceProvider = lookup_demo_device):
             status, message = "405 Method Not Allowed", "Use GET"
         else:
             try:
-                observation = observe_terminal(lookup)
+                observation = observe_terminal(lookup, config)
             except DeviceMissing:
                 status, message = "404 Not Found", "Terminal not found"
             except InvalidResponse:
@@ -136,6 +145,7 @@ def create_app(lookup: DeviceProvider = lookup_demo_device):
 
 
 if __name__ == "__main__":
-    with make_server("127.0.0.1", 8000, create_app()) as server:
-        print("Dashboard: http://127.0.0.1:8000")
+    config = load_config()
+    with make_server(config.host, config.port, create_app(config=config)) as server:
+        print(f"Dashboard: http://{config.host}:{config.port}")
         server.serve_forever()
