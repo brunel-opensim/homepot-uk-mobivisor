@@ -13,6 +13,19 @@ jobs:
     name: Repository checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: homepot_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d homepot_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,3 +42,13 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Check repository
         run: python scripts/check.py
+      - name: Verify PostgreSQL migration
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGPASSWORD: ci-only-password
+          PGDATABASE: homepot_test
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_initial.sql
+          psql -X -v ON_ERROR_STOP=1 -f db/tests/initial_schema.sql
