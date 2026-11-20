@@ -22,20 +22,36 @@ Python 3.12 virtual environment. That file installs this package in editable
 mode with the pinned development tools; runtime and dev dependencies are
 declared in `pyproject.toml`.
 
-Point the standard PostgreSQL connection settings (`PGHOST`, `PGPORT`,
-`PGUSER`, `PGDATABASE` and authentication) at a fresh development database,
-then run from the repository root.
+This project uses a dedicated `homepot_mobivisor` database and
+`homepot_mobivisor_user` role. Prefix database commands with
+`scripts/with-project-db.sh` so settings from HOMEPOT Client or other local
+PostgreSQL work cannot leak in. From the repository root:
 
 ```sh
-psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_initial.sql
-psql -X -v ON_ERROR_STOP=1 -f db/seed/demo.sql
-python -m homepot_uk_mobivisor.app
+sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_initial.sql
+sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/seed/demo.sql
+sh scripts/with-project-db.sh python -m homepot_uk_mobivisor.app
 ```
 
 Open http://127.0.0.1:8000/ for the dashboard or
 http://127.0.0.1:8000/api/terminal for JSON. Each successful lookup records a
 synthetic observation. The prototype listens on loopback for local development
 and uses a stub provider without live credentials.
+
+## Run the tests
+
+After the database setup above, apply the schema smoke test and run the suite:
+
+```sh
+sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/tests/initial_schema.sql
+sh scripts/with-project-db.sh python -m unittest discover -s tests
+```
+
+The tests are integration tests: they write observations to this project's
+database and compare against stored rows. Use a fresh database and do not run
+them in parallel against the same one. See the
+[contributor guide](CONTRIBUTING.md#run-integration-tests-locally) for the full
+local check sequence.
 
 ## Configuration
 
@@ -49,14 +65,12 @@ The prototype reads its settings from the environment. Copy the values from
 | `HOMEPOT_HOST` | `127.0.0.1` | Loopback listener host. |
 | `HOMEPOT_PORT` | `8000` | Listener port. |
 
-PostgreSQL uses the standard libpq `PG*` variables; no separate database URL is
-required. Changing the site or device settings requires a matching row in the
-database, and the stub provider only answers the configured demo device ID.
-
-When other projects on the same machine use PostgreSQL, prefix local database
-commands with `sh scripts/with-project-db.sh`. It pins this project's `PGUSER`
-and `PGDATABASE` and clears inherited `PG*` settings; see the
-[contributor guide](CONTRIBUTING.md#run-integration-tests-locally).
+The wrapper pins `PGUSER` and `PGDATABASE` to this project and clears inherited
+`PG*` settings. Override them with `HOMEPOT_MOBIVISOR_PGUSER`,
+`HOMEPOT_MOBIVISOR_PGDATABASE`, `HOMEPOT_MOBIVISOR_PGHOST`,
+`HOMEPOT_MOBIVISOR_PGPORT` and `HOMEPOT_MOBIVISOR_PGPASSWORD` if needed.
+Changing the site or device settings requires a matching row in the database,
+and the stub provider only answers the configured demo device ID.
 
 ## Reading the dashboard
 
