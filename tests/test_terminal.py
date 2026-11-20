@@ -9,7 +9,7 @@ from homepot_uk_mobivisor.mobivisor import DeviceMissing, ProviderUnavailable
 
 
 def request(app, path, method="GET"):
-    environ = {}
+    environ: dict[str, object] = {}
     setup_testing_defaults(environ)
     environ.update(PATH_INFO=path, REQUEST_METHOD=method)
     result = {}
