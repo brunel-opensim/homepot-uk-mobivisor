@@ -24,3 +24,21 @@ python scripts/check.py
 ```
 
 This checks GitHub Actions workflow syntax, Python linting, and Python formatting. GitHub Actions runs the same command on pull requests and pushes to `main`. Application tests can be added to the shared command when the application has code to test.
+
+## Release versioning
+
+Use `pyproject.toml` as the source of the project version. Use
+`MAJOR.MINOR.PATCH` numbers and prefix Git release tags with `v`.
+
+While the demonstrator is in the `0.x` series, increase the minor version
+for new capabilities or breaking changes to the integration API, and
+increase the patch version for compatible fixes. Reset the patch number
+when increasing the minor version.
+
+The first release, `v0.1.0`, marks the first verified Windows POS
+demonstration. Verify device lookup and one supported action through to
+its confirmed outcome. For each release, review any version change in a
+pull request, verify CI on the release commit on `main`, and tag that
+commit. Record the tested version and any known limitations in the
+release notes. Use the tag to identify the deployed build and the version
+to restore if a rollout needs to be reversed.
