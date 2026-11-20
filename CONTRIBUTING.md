@@ -4,7 +4,7 @@ Create a feature branch from `main` and open a pull request for review.
 
 ## Run checks before pushing
 
-Use Python 3.12. Create and activate a virtual environment, then install Ruff:
+Use Python 3.12. Create and activate a virtual environment, then install the pinned dependencies.
 
 ```sh
 python -m venv .venv
@@ -23,7 +23,10 @@ Ensure the Go binary directory (normally `go env GOPATH` followed by `/bin`) is 
 python scripts/check.py
 ```
 
-This checks GitHub Actions workflow syntax, Python linting, and Python formatting. GitHub Actions runs the same command on pull requests and pushes to `main`. Application tests can be added to the shared command when the application has code to test.
+The command validates workflows with actionlint and checks Python formatting with
+Black, linting with Flake8, import order with isort, and types with mypy.
+GitHub Actions runs the same command on pull requests and pushes to `main`,
+then runs the PostgreSQL and application tests.
 
 ## Release versioning
 
