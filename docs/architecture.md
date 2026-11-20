@@ -39,3 +39,13 @@ Use one restaurant site, one enrolled Windows POS terminal and one previously te
 3. Run the selected action on the dedicated test terminal and verify that the dashboard records the provider response and the confirmed outcome.
 
 Use the Korean partner's command walkthrough and the UK team's Windows integration examples to confirm the provider request and result contract, including whether outcomes are retrieved by polling or delivered by callback. Agree the specific demo action and deployment configuration before the live test.
+
+## AI-assisted device management
+
+HOMEPOT Client provides two patterns for this demonstrator: an ordered [validation envelope](https://github.com/brunel-opensim/homepot-client/blob/main/docs/ai-validation-gates.md) for evidence, and [approval-gated device delegation](https://github.com/brunel-opensim/homepot-client/blob/main/docs/ai-delegation-plan.md) for actions.
+
+Start with a device status explanation grounded in MobiVisor data for a selected terminal. Validate the provider response, the terminal identity and site, and the freshness of the evidence. Show the source, last check-in and any missing evidence. A last check-in alone cannot establish whether the POS application is healthy.
+
+Once the manual action workflow is verified, let the AI propose that same supported action. Show the target, evidence and rationale to the operator for explicit approval. The UK Integration API should recheck site permissions, device eligibility and action support before using the same audited command path as the operator dashboard. Record approval, submission and the confirmed device outcome as distinct events.
+
+The reusable candidates are the gate result model and ordered runner. Check their dependencies before extracting code. Define MobiVisor-specific evidence and policy checks against the provider contract. Keep the first milestone focused on the manual workflow, with structured device evidence and action outcomes available for the later AI path.
