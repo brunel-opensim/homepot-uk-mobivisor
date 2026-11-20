@@ -1,8 +1,45 @@
 # MobiVisor integration guide
 
 This guide describes the boundary between the UK application and Dealdio's
-MobiVisor deployment. Use it alongside the [architecture](architecture.md)
-and [roadmap](roadmap.md) when implementing an endpoint.
+MobiVisor deployment. For the minimised demonstrator, only
+`GET /devices/{deviceId}` is in scope; the action routes below are deferred.
+Use it alongside the [architecture](architecture.md) and
+[roadmap](roadmap.md) when implementing an endpoint.
+
+```mermaid
+flowchart TB
+    subgraph UK["UK server environment"]
+        UI["UK operator dashboard"]
+        API["UK Integration API"]
+        DB[("PostgreSQL")]
+        UI -->|"Device lookup and action requests"| API
+        API -.->|"Inventory, status and outcomes"| UI
+        API <-->|"Site mappings and device observations"| DB
+    end
+
+    subgraph DEALDIO["Dealdio MDM deployment"]
+        MDM["MobiVisor management API"]
+    end
+
+    subgraph TERMINAL["Restaurant Windows POS terminal"]
+        AGENT["MobiVisor Windows agent"]
+        POS["POS application"]
+    end
+
+    ORDERS["Restaurant order and transaction systems"]
+
+    API -->|"HTTPS device lookup and planned actions"| MDM
+    MDM -.->|"Device data and command results"| API
+    MDM -->|"Policies and device commands"| AGENT
+    AGENT -.->|"Inventory, status and acknowledgements"| MDM
+    POS <-->|"Orders and transactions"| ORDERS
+
+    style UK fill:#f2f6fb,stroke:#31547e,stroke-dasharray:5 4
+    style DEALDIO fill:#eef7f2,stroke:#326754
+    style TERMINAL fill:#f8fafc,stroke:#64748b
+    style API fill:#2b697d,stroke:#2b697d,color:#ffffff
+    style MDM fill:#2e6754,stroke:#2e6754,color:#ffffff
+```
 
 ## How a device lookup works
 

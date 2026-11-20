@@ -1,13 +1,55 @@
 # UK MobiVisor demonstrator
 
-The HOMEPOT UK food and restaurant use case has two independently deployed implementations. HOMEPOT Client uses its own dashboard, backend and endpoint agent. This repository provides an operator dashboard and a Python integration API for Windows POS terminals enrolled in MobiVisor.
+The HOMEPOT UK food and restaurant use case has two independently deployed implementations. HOMEPOT Client uses its own dashboard, backend and endpoint agent. This repository provides a minimal operator dashboard and integration API for reading Windows POS terminal inventory through MobiVisor.
 
-The Korean taxi demonstrator provides the reference pattern. Its platform sends a device request through an MDM Integration Hub, which maps the device ID, calls MobiVisor and returns the outcome. The UK Integration API plays that role for restaurant operators.
+The Korean taxi demonstrator provides the reference pattern: its platform sends a device request through an MDM Integration Hub, which maps the device ID, calls MobiVisor and returns the outcome. The UK Integration API plays that role for restaurant operators.
 
-**Current implementation:** Only the read-only lookup path exists today: the
-API resolves the seeded demo terminal, calls a stub provider and records an
-observation. Authentication, action submission, outcome recording and AI
-features below are target designs tracked in the [roadmap](roadmap.md).
+**Current implementation:** Only the read-only lookup path exists. It resolves one seeded demo terminal, calls a stub provider and records an observation. Live API access depends on the contract items in the [integration guide](mobivisor-api.md). Action submission, site scoping and AI features are deferred in the [roadmap](roadmap.md).
+
+## Read-only lookup (current scope)
+
+```mermaid
+sequenceDiagram
+    participant UI as UK operator dashboard
+    participant API as UK Integration API
+    participant DB as PostgreSQL
+    participant MDM as MobiVisor management API
+    UI->>API: Request terminal lookup
+    API->>DB: Resolve site and provider device ID
+    API->>MDM: GET /devices/{deviceId}
+    MDM-->>API: Inventory response
+    API->>DB: Record observation
+    API-->>UI: Show terminal, source and timestamps
+```
+
+| Component | Current responsibility |
+| --- | --- |
+| UK operator dashboard | Show one terminal's site, OS and agent information with source and timestamps. |
+| UK Integration API | Resolve the mapped device ID, call the provider adapter and record the observation. |
+| PostgreSQL | Store site/device mappings and observation history. |
+| MobiVisor | Provide enrolled Windows terminal inventory through its management API. |
+
+The app records `observed_at` (UK API fetch time) separately from
+`device_reported_at` (a provider-supplied device report time, when confirmed).
+A successful fetch proves API availability, not terminal connectivity or POS
+application health.
+
+## First demonstrator milestone
+
+Use one restaurant site and one enrolled Windows POS terminal.
+
+1. Keep the read-only lookup working with the synthetic provider in local development and CI.
+2. Confirm the live base URL, scoped read-only token and sanitised response with Dealdio.
+3. Replace the stub with one HTTP adapter behind `DeviceProvider`, then verify the lookup from the UK server.
+
+The [integration guide](mobivisor-api.md) defines the current boundary and the
+exact contract questions.
+
+## Deferred design
+
+Action submission, outcome recording, operator authentication and site scoping
+are not part of the minimised deployment. The sequence below is a future target,
+contingent on Dealdio confirming a supported action and result contract.
 
 ```mermaid
 sequenceDiagram
@@ -26,31 +68,8 @@ sequenceDiagram
     API-->>UI: Show confirmed outcome
 ```
 
-| Component | Responsibility |
-| --- | --- |
-| UK operator dashboard | List terminals by restaurant site, show the last reported check-in and display permitted actions and their outcomes. |
-| UK Integration API | Enforce site access, map terminals to MobiVisor device IDs, keep provider credentials server-side and record the operator, action and outcome. |
-| MobiVisor | Manage enrolment, device check-ins and command delivery through the Windows agent integration already tested by the UK team. |
-| Windows POS terminal | Run the POS application and the MobiVisor Windows agent. Orders and transactions continue through the existing POS systems. |
-
-The existing UK server will host the dashboard and integration API. A device check-in indicates when the terminal last reported to MobiVisor. POS application health would require its own signal. If command submission times out or the outcome is unavailable, the interface should show that uncertainty.
-
-## First demonstrator milestone
-
-Use one restaurant site, one enrolled Windows POS terminal and one previously tested action.
-
-1. Use a stub MobiVisor service to develop the device list, site access controls and action history. Cover accepted, confirmed and unavailable outcomes in CI.
-2. Deploy the dashboard and API to the existing server. Verify connectivity with a read-only device lookup and confirm the device and last check-in are displayed.
-3. Run the selected action on the dedicated test terminal and verify that the dashboard records the provider response and the confirmed outcome.
-
-Use the Korean partner's command walkthrough and the UK team's Windows integration examples to confirm the provider request and result contract, including whether outcomes are retrieved by polling or delivered by callback. Agree the specific demo action and deployment configuration before the live test.
-
-## AI-assisted device management
-
-HOMEPOT Client provides two patterns for this demonstrator: an ordered [validation envelope](https://github.com/brunel-opensim/homepot-client/blob/main/docs/ai-validation-gates.md) for evidence, and [approval-gated device delegation](https://github.com/brunel-opensim/homepot-client/blob/main/docs/ai-delegation-plan.md) for actions.
-
-Start with a device status explanation grounded in MobiVisor data for a selected terminal. Validate the provider response, the terminal identity and site, and the freshness of the evidence. Show the source, last check-in and any missing evidence. A last check-in alone cannot establish whether the POS application is healthy.
-
-Once the manual action workflow is verified, let the AI propose that same supported action. Show the target, evidence and rationale to the operator for explicit approval. The UK Integration API should recheck site permissions, device eligibility and action support before using the same audited command path as the operator dashboard. Record approval, submission and the confirmed device outcome as distinct events.
-
-The reusable candidates are the gate result model and ordered runner. Check their dependencies before extracting code. Define MobiVisor-specific evidence and policy checks against the provider contract. Keep the first milestone focused on the manual workflow, with structured device evidence and action outcomes available for the later AI path.
+AI-assisted status explanations and approval-gated action proposals are also
+deferred; they depend on the read-only flow and a verified manual action. See
+[HOMEPOT Client's validation envelope](https://github.com/brunel-opensim/homepot-client/blob/main/docs/ai-validation-gates.md)
+and [approval-gated delegation](https://github.com/brunel-opensim/homepot-client/blob/main/docs/ai-delegation-plan.md)
+for reference patterns when that work starts.

@@ -11,10 +11,10 @@ Standalone MobiVisor dashboard and integration API for the HOMEPOT UK food and r
 
 This repository is a read-only local prototype. It looks up one seeded demo
 terminal, renders a dashboard and JSON endpoint, and records each successful
-lookup in PostgreSQL. Operator authentication, site scoping, action submission,
-live MobiVisor credentials and AI-assisted features are design targets tracked
-in the [roadmap](docs/roadmap.md), not implemented behaviour. The roadmap's
-progress table is the source of truth for what is complete.
+lookup in PostgreSQL. The minimised deployment goal is to replace the stub with
+one MobiVisor API adapter and verify that lookup from the UK server. Operator
+authentication, site scoping, actions and AI features are deferred in the
+[roadmap](docs/roadmap.md), not implemented behaviour.
 
 ## Install and run the local read-only prototype
 
