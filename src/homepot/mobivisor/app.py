@@ -10,7 +10,7 @@ import psycopg
 
 from .config import Config, load_config
 from .logging_config import configure_logging
-from .mobivisor import (
+from .provider import (
     DeviceMissing,
     DeviceProvider,
     InvalidResponse,
@@ -19,7 +19,7 @@ from .mobivisor import (
     lookup_demo_device,
 )
 
-logger = logging.getLogger("homepot_uk_mobivisor.app")
+logger = logging.getLogger("homepot.mobivisor.app")
 
 
 def observe_terminal(lookup: DeviceProvider, config: Config):
