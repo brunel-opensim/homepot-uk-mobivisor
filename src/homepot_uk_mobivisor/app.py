@@ -9,17 +9,17 @@ import psycopg
 
 from .mobivisor import (
     DeviceMissing,
+    DeviceProvider,
     InvalidResponse,
     ProviderUnavailable,
     lookup_demo_device,
-    map_inventory,
 )
 
 SITE_SLUG = "demo-restaurant"
 PROVIDER_DEVICE_ID = "demo-pos-1"
 
 
-def observe_terminal(lookup):
+def observe_terminal(lookup: DeviceProvider):
     with psycopg.connect("", connect_timeout=5) as conn:
         terminal = conn.execute(
             """
@@ -32,19 +32,20 @@ def observe_terminal(lookup):
         if terminal is None:
             raise DeviceMissing
         device_id, terminal_name, site_name, provider_id = terminal
-        payload = lookup(provider_id)
+        inventory = lookup(provider_id)
         fetched_at = datetime.now(UTC)
-        inventory = map_inventory(payload, provider_id)
         conn.execute(
             """
             INSERT INTO device_observations
-                (device_id, source, observed_at, operating_system, agent_version)
-            VALUES (%s, %s, %s, %s, %s)
+                (device_id, source, observed_at, device_reported_at,
+                 operating_system, agent_version)
+            VALUES (%s, %s, %s, %s, %s, %s)
             """,
             (
                 device_id,
-                "mobivisor_stub",
+                inventory.source,
                 fetched_at,
+                inventory.device_reported_at,
                 inventory.operating_system,
                 inventory.agent_version,
             ),
@@ -54,9 +55,13 @@ def observe_terminal(lookup):
         "site": site_name,
         "operating_system": inventory.operating_system,
         "agent_version": inventory.agent_version,
-        "source": "mobivisor_stub",
+        "source": inventory.source,
         "observed_at": fetched_at.isoformat(),
-        "device_reported_at": None,
+        "device_reported_at": (
+            inventory.device_reported_at.isoformat()
+            if inventory.device_reported_at is not None
+            else None
+        ),
     }
 
 
@@ -66,6 +71,11 @@ def render_dashboard(observation):
     os = escape(observation["operating_system"] or "Unknown")
     version = escape(observation["agent_version"] or "Unknown")
     fetched_at = escape(observation["observed_at"])
+    reported_at = escape(observation["device_reported_at"] or "Unknown")
+    source = observation["source"]
+    source_label = escape(
+        "Synthetic MobiVisor data" if source == "mobivisor_stub" else source
+    )
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -80,12 +90,12 @@ dt {{ font-weight: 600; }} dd {{ margin: 0 0 .8rem; }}
 <main><p>{site}</p><h1>{terminal}</h1>
 <dl><dt>Operating system</dt><dd>{os}</dd>
 <dt>Agent version</dt><dd>{version}</dd>
-<dt>Last check-in</dt><dd>Unknown</dd>
+<dt>Last check-in</dt><dd>{reported_at}</dd>
 <dt>Lookup time (UTC)</dt><dd><time datetime="{fetched_at}">{fetched_at}</time></dd>
-<dt>Source</dt><dd>Synthetic MobiVisor data</dd></dl></main></html>"""
+<dt>Source</dt><dd>{source_label}</dd></dl></main></html>"""
 
 
-def create_app(lookup=lookup_demo_device):
+def create_app(lookup: DeviceProvider = lookup_demo_device):
     def application(environ, start_response):
         path = environ["PATH_INFO"]
         status = "200 OK"
