@@ -348,6 +348,8 @@ nav {{ margin-bottom: 1rem; }}
 nav a {{ margin-right: .75rem; }}
 </style>
 <main><nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
+<p>Monitored terminals reported by MobiVisor. Add devices from Discover
+to monitor them here.</p>
 <table><thead><tr><th>Terminal</th><th>Operating system</th><th>Agent version</th>
 <th>Last check-in</th><th>Last management update</th><th>Lookup time (UTC)</th>
 <th>Source</th><th>Action</th></tr></thead>
