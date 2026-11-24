@@ -206,11 +206,7 @@ nav a {{ margin-right: .75rem; }}
 <tbody>{body}</tbody></table></main></html>"""
 
 
-def render_discovery(devices: list[dict], sites: list[tuple]) -> str:
-    site_options = "".join(
-        f'<option value="{escape(slug)}">{escape(name)}</option>'
-        for slug, name in sites
-    )
+def render_discovery(devices: list[dict], site_slug: str) -> str:
     rows = []
     for device in devices:
         device_id = escape(str(device.get("device_id") or "Unknown"))
@@ -231,7 +227,7 @@ def render_discovery(devices: list[dict], sites: list[tuple]) -> str:
                 f'<input type="hidden" name="device_id" '
                 f'value="{escape(raw_device_id)}">'
                 f'<input type="hidden" name="name" value="{escape(raw_name)}">'
-                f'<select name="site">{site_options}</select>'
+                f'<input type="hidden" name="site" value="{escape(site_slug)}">'
                 f'<button type="submit">Add</button></form>'
             )
         rows.append(
@@ -327,11 +323,6 @@ nav a {{ margin-right: .75rem; }}
 <th>Last check-in</th><th>Last management update</th><th>Lookup time (UTC)</th>
 <th>Source</th></tr></thead>
 <tbody>{body}</tbody></table></main></html>"""
-
-
-def list_sites():
-    with psycopg.connect("", connect_timeout=5) as conn:
-        return conn.execute("SELECT slug, name FROM sites ORDER BY name").fetchall()
 
 
 def add_device(site_slug: str, device_id: str, name: str):
@@ -555,7 +546,7 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
         elif path == "/discover":
             content_type = "text/html; charset=utf-8"
             body = render_discovery(
-                observations if observations is not None else [], list_sites()
+                observations if observations is not None else [], config.site_slug
             )
         elif path.startswith("/terminals/"):
             content_type = "text/html; charset=utf-8"
