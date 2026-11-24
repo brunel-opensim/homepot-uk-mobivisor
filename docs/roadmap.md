@@ -10,7 +10,7 @@ The goal of the minimised demonstrator is to read enrolled Windows POS terminal 
 | Architecture and release conventions | Complete | [Architecture](architecture.md) and [contributor guide](../CONTRIBUTING.md) are on main. |
 | Initial PostgreSQL schema | Complete | [Database guide](../db/README.md) and migration checks on PostgreSQL 16. |
 | Read-only prototype | Complete | [PR #6](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/6) added the synthetic lookup, dashboard and PostgreSQL tests. [PR #7](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/7) added the typed provider interface and adapter tests. |
-| MobiVisor API access | In progress | HTTP adapter and mocked transport tests are implemented. Live verification still needs the UK server, scoped token and enrolled terminal. |
+| MobiVisor API access | In progress | HTTP adapter and mocked transport tests are implemented and verified locally. Live verification from the UK server is still pending. |
 | Read-only deployment | Pending | Needs authorised lookup from the UK server. |
 
 Update this table when a milestone changes state. Link the implementation PR and
@@ -21,7 +21,7 @@ test evidence, and record the open dependency for blocked work.
 - One Python application with modules for routes, server-rendered pages and the
   provider adapter. One synthetic restaurant and one Windows POS terminal are
   seeded in PostgreSQL.
-- `GET /api/terminal` and `/` show the mapped site, terminal, OS, agent version,
+- `GET /api/terminals` and `/` show the mapped site's terminals, OS, agent version,
   source and timestamps. Failed lookups leave observation history intact.
 - CI covers a successful lookup, a missing terminal, an unavailable provider,
   invalid responses and unknown device report time.

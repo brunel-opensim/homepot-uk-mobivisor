@@ -4,7 +4,7 @@ The HOMEPOT UK food and restaurant use case has two independently deployed imple
 
 The Korean taxi demonstrator provides the reference pattern: its platform sends a device request through an MDM Integration Hub, which maps the device ID, calls MobiVisor and returns the outcome. The UK Integration API plays that role for restaurant operators.
 
-**Current implementation:** The read-only lookup path exists. It resolves one seeded demo terminal, calls either the synthetic provider or the MobiVisor HTTP adapter, and records an observation. Live API access still needs verification from the UK server using the contract items in the [integration guide](mobivisor-api.md). Action submission, site scoping and AI features are deferred in the [roadmap](roadmap.md).
+**Current implementation:** The read-only lookup path exists. It resolves the seeded terminals for a configured site, calls either the synthetic provider or the MobiVisor HTTP adapter, and records an observation. Live API access still needs verification from the UK server using the contract items in the [integration guide](mobivisor-api.md). Action submission, operator authentication and AI features are deferred in the [roadmap](roadmap.md).
 
 ## Read-only lookup (current scope)
 
