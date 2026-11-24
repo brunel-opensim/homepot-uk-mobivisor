@@ -10,7 +10,8 @@ CREATE TABLE devices (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     site_id bigint NOT NULL REFERENCES sites (id),
     mobivisor_device_id text NOT NULL UNIQUE CHECK (btrim(mobivisor_device_id) <> ''),
-    name text NOT NULL CHECK (btrim(name) <> '')
+    name text NOT NULL CHECK (btrim(name) <> ''),
+    monitored boolean NOT NULL DEFAULT true
 );
 
 CREATE INDEX devices_site_id_idx ON devices (site_id);
