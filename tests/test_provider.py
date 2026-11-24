@@ -192,6 +192,21 @@ class MobiVisorProviderTest(unittest.TestCase):
                 "https://example.test", "secret", transport=transport
             )
 
+    def test_discovery_skips_devices_without_an_id(self):
+        payload = [
+            {"_id": "keep-me", "displayName": "Keep"},
+            {"displayName": "No identifier"},
+            {"_id": "   ", "displayName": "Blank identifier"},
+        ]
+
+        def transport(url, headers, timeout):
+            return 200, json.dumps(payload).encode()
+
+        devices = list_mobivisor_devices(
+            "https://example.test", "secret", transport=transport
+        )
+        self.assertEqual([item["device_id"] for item in devices], ["keep-me"])
+
 
 class ProviderMappingTest(unittest.TestCase):
     def test_map_inventory(self):

@@ -11,7 +11,7 @@ import psycopg
 
 from homepot.mobivisor.app import create_app
 from homepot.mobivisor.config import Config
-from homepot.mobivisor.provider import DeviceMissing, Inventory
+from homepot.mobivisor.provider import DeviceMissing, Inventory, ProviderUnavailable
 
 SITE_SLUG = "routes-test-restaurant"
 SITE_NAME = "Routes Test Restaurant"
@@ -287,8 +287,17 @@ class RouteTest(unittest.TestCase):
         self.assertEqual(status, "200 OK")
         self.assertIn(f"Device {TERMINAL_1} information.", body)
         self.assertIn("Lookup time (UTC)", body)
+        self.assertIn("Last management update", body)
+        self.assertIn("2026-01-02T00:00:00+00:00", body)
         self.assertIn("routes-agent-1", body)
         self.assertNotIn("Routes Test Restaurant", body)
+
+        status, body, _ = request(app, f"/terminals/{TERMINAL_1}?site={SITE_SLUG}")
+        self.assertEqual(status, "200 OK")
+        self.assertIn(f"Device {TERMINAL_1} information.", body)
+        status, body, _ = request(app, f"/terminals/{TERMINAL_1}?site=missing-site")
+        self.assertEqual(status, "404 Not Found")
+        self.assertIn("Terminal not found", body)
 
         status, body, _ = request(app, f"/api/terminals/{TERMINAL_1}?site={SITE_SLUG}")
         self.assertEqual(status, "200 OK")
@@ -304,6 +313,9 @@ class RouteTest(unittest.TestCase):
         self.assertGreaterEqual(len(history), 2)
         self.assertEqual(history[0]["source"], "routes_test")
         self.assertIn("observed_at", history[0])
+        self.assertEqual(
+            history[0]["last_management_update"], "2026-01-02T00:00:00+00:00"
+        )
 
         status, body, _ = request(
             app, f"/api/terminals/Unknown Terminal?site={SITE_SLUG}"
@@ -422,6 +434,29 @@ class RouteTest(unittest.TestCase):
         status, body, _ = request(app, f"/api/terminals/{TERMINAL_4}?site={SITE_SLUG}")
         self.assertEqual(status, "200 OK")
         self.assertEqual(json.loads(body)["terminal"], TERMINAL_4)
+
+    def test_error_pages_show_a_message_and_navigation(self):
+        app = create_app(lookup, config=CONFIG)
+        for path, expected in (
+            ("/does-not-exist", "Page not found"),
+            ("/terminals/Unknown Terminal", "Terminal not found"),
+        ):
+            with self.subTest(path=path):
+                status, body, _ = request(app, path)
+                self.assertEqual(status, "404 Not Found")
+                self.assertIn(expected, body)
+                self.assertIn('<a href="/">Dashboard</a>', body)
+
+    def test_discovery_error_page_shows_provider_failure(self):
+        app = create_app(lookup, config=LIVE_CONFIG)
+        with patch(
+            "homepot.mobivisor.app.list_mobivisor_devices",
+            side_effect=ProviderUnavailable("network down"),
+        ):
+            status, body, _ = request(app, "/discover")
+        self.assertEqual(status, "503 Service Unavailable")
+        self.assertIn("Provider unavailable", body)
+        self.assertIn('<a href="/">Dashboard</a>', body)
 
 
 if __name__ == "__main__":

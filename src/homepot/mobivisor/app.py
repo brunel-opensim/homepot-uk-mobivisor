@@ -109,8 +109,8 @@ def observe_site(
                 """
                 INSERT INTO device_observations
                     (device_id, source, observed_at, device_reported_at,
-                     operating_system, agent_version)
-                VALUES (%s, %s, %s, %s, %s, %s)
+                     operating_system, agent_version, last_management_update)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
                 """,
                 (
                     device_db_id,
@@ -119,6 +119,7 @@ def observe_site(
                     inventory.device_reported_at,
                     inventory.operating_system,
                     inventory.agent_version,
+                    inventory.last_management_update,
                 ),
             )
             logger.info(
@@ -176,7 +177,7 @@ def observe_history(config: Config, site_slug: str, terminal_name: str):
         history = conn.execute(
             """
             SELECT observed_at, device_reported_at, source,
-                   operating_system, agent_version
+                   operating_system, agent_version, last_management_update
             FROM device_observations
             WHERE device_id = %s
             ORDER BY observed_at DESC, id DESC
@@ -196,10 +197,44 @@ def observe_history(config: Config, site_slug: str, terminal_name: str):
                 "source": item[2],
                 "operating_system": item[3],
                 "agent_version": item[4],
+                "last_management_update": (
+                    item[5].isoformat() if item[5] is not None else None
+                ),
             }
             for item in history
         ],
     )
+
+
+PAGE_STYLE = """<style>
+body { margin: 2rem auto; padding: 0 1rem; max-width: 100%;
+       font: 1rem/1.5 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }
+main { padding: 1.5rem; border: 1px solid #cbd5e1;
+       width: 80%;
+       margin: 0 auto;
+       overflow-x: auto;
+       border-radius: 12px; background: white;
+       box-shadow: 0 10px 30px rgba(15, 23, 42, .08); }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th, td { word-break: break-word; }
+th:last-child, td:last-child { white-space: nowrap; width: 6rem; }
+th, td { padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }
+tbody tr:hover { background: #f8fafc; }
+th { font-weight: 600; background: #e2e8f0; }
+nav { margin-bottom: 1rem; }
+nav a { margin-right: .75rem; }
+</style>"""
+
+
+def render_error(message: str) -> str:
+    text = escape(message or "Request failed")
+    return f"""<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HOMEPOT UK</title>
+{PAGE_STYLE}
+<main><nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
+<p>{text}</p></main></html>"""
 
 
 def render_terminal(site_name: str, terminal_name: str, history: list[dict]) -> str:
@@ -208,50 +243,32 @@ def render_terminal(site_name: str, terminal_name: str, history: list[dict]) -> 
         os_value = escape(item["operating_system"] or "Unknown")
         version = escape(item["agent_version"] or "Unknown")
         reported_at = escape(item["device_reported_at"] or "Unknown")
+        management_update = escape(item["last_management_update"] or "Unknown")
         observed_at = escape(item["observed_at"])
         source = escape(item["source"])
         rows.append(
             "<tr>"
             f'<td><time datetime="{observed_at}">{observed_at}</time></td>'
-            f"<td>{reported_at}</td><td>{os_value}</td><td>{version}</td>"
+            f"<td>{reported_at}</td><td>{management_update}</td>"
+            f"<td>{os_value}</td><td>{version}</td>"
             f"<td>{source}</td></tr>"
         )
     body = (
         "".join(rows)
         if rows
-        else ('<tr><td colspan="5">No observations yet.</td></tr>')
+        else ('<tr><td colspan="6">No observations yet.</td></tr>')
     )
     terminal = escape(terminal_name)
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{terminal} history | HOMEPOT UK</title>
-<style>
-body {{ margin: 2rem auto; padding: 0 1rem; max-width: 100%;
-        font: 1rem/1.5 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }}
-main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
-        width: 80%;
-        margin: 0 auto;
-        overflow-x: auto;
-        border-radius: 12px; background: white;
-        box-shadow: 0 10px 30px rgba(15, 23, 42, .08); }}
-table {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
-th, td {{ word-break: break-word; }}
-th:last-child, td:last-child {{ white-space: nowrap; width: 6rem; }}
-th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
-tbody tr:hover {{ background: #f8fafc; }}
-th {{ font-weight: 600; background: #e2e8f0; }}
-button {{ background: #2b697d; color: white; border: 0; border-radius: 6px;
-          padding: .35rem .7rem; cursor: pointer; font: inherit;
-          white-space: nowrap; min-width: 5rem; }}
-button:hover {{ background: #1f4f5f; }}
-nav {{ margin-bottom: 1rem; }}
-nav a {{ margin-right: .75rem; }}
-</style>
+{PAGE_STYLE}
 <main><nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
 <p>Device {terminal} information.</p>
 <table><thead><tr><th>Lookup time (UTC)</th><th>Last check-in</th>
-<th>Operating system</th><th>Agent version</th><th>Source</th></tr></thead>
+<th>Last management update</th><th>Operating system</th>
+<th>Agent version</th><th>Source</th></tr></thead>
 <tbody>{body}</tbody></table></main></html>"""
 
 
@@ -291,24 +308,7 @@ def render_discovery(devices: list[dict], site_slug: str) -> str:
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Device discovery | HOMEPOT UK</title>
-<style>
-body {{ margin: 2rem auto; padding: 0 1rem; max-width: 100%;
-        font: 1rem/1.5 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }}
-main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
-        width: 80%;
-        margin: 0 auto;
-        overflow-x: auto;
-        border-radius: 12px; background: white;
-        box-shadow: 0 10px 30px rgba(15, 23, 42, .08); }}
-table {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
-th, td {{ word-break: break-word; }}
-th:last-child, td:last-child {{ white-space: nowrap; width: 6rem; }}
-th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
-tbody tr:hover {{ background: #f8fafc; }}
-th {{ font-weight: 600; background: #e2e8f0; }}
-nav {{ margin-bottom: 1rem; }}
-nav a {{ margin-right: .75rem; }}
-</style>
+{PAGE_STYLE}
 <main><nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
 <p>Devices reported by MobiVisor. Mapped devices are shown on
 the dashboard.</p>
@@ -368,24 +368,7 @@ def render_site(site_name: str, observations: list[dict], site_slug: str = "") -
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{site} | HOMEPOT UK</title>
-<style>
-body {{ margin: 2rem auto; padding: 0 1rem; max-width: 100%;
-        font: 1rem/1.5 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }}
-main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
-        width: 80%;
-        margin: 0 auto;
-        overflow-x: auto;
-        border-radius: 12px; background: white;
-        box-shadow: 0 10px 30px rgba(15, 23, 42, .08); }}
-table {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
-th, td {{ word-break: break-word; }}
-th:last-child, td:last-child {{ white-space: nowrap; width: 6rem; }}
-th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
-tbody tr:hover {{ background: #f8fafc; }}
-th {{ font-weight: 600; background: #e2e8f0; }}
-nav {{ margin-bottom: 1rem; }}
-nav a {{ margin-right: .75rem; }}
-</style>
+{PAGE_STYLE}
 <main><nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
 <p>Monitored terminals reported by MobiVisor. Add devices from Discover
 to monitor them here.</p>
@@ -586,9 +569,9 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
                     observations = devices
         elif path.startswith("/terminals/"):
             terminal_name = path[len("/terminals/") :]
-            site_slug = config.site_slug
+            site_slug = query.get("site", [config.site_slug])[0]
             try:
-                site_name, terminal, history = observe_history(
+                site_name, _, history = observe_history(
                     config, site_slug, terminal_name
                 )
             except DeviceMissing:
@@ -598,8 +581,6 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
                 status, message = "503 Service Unavailable", "Database unavailable"
             else:
                 observations = history
-                # stash terminal name for rendering
-                site_name = site_name
         elif path == "/":
             site_slug = config.site_slug
             try:
@@ -651,16 +632,20 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
                 )
         elif path == "/discover":
             content_type = "text/html; charset=utf-8"
-            body = render_discovery(
-                observations if observations is not None else [], config.site_slug
+            body = (
+                render_discovery(observations, config.site_slug)
+                if observations is not None
+                else render_error(message)
             )
         elif path.startswith("/terminals/"):
             content_type = "text/html; charset=utf-8"
             terminal_name = path[len("/terminals/") :]
-            body = render_terminal(
-                site_name or config.site_slug,
-                terminal_name,
-                observations if observations is not None else [],
+            body = (
+                render_terminal(
+                    site_name or config.site_slug, terminal_name, observations
+                )
+                if observations is not None
+                else render_error(message)
             )
         elif observations is not None:
             content_type = "text/html; charset=utf-8"
@@ -668,7 +653,8 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
                 site_name or config.site_slug, observations, config.site_slug
             )
         else:
-            body = message
+            content_type = "text/html; charset=utf-8"
+            body = render_error(message)
         logger.info("%s %s -> %s", method, path, status)
         headers = [("Content-Type", content_type), ("Cache-Control", "no-store")]
         if status.startswith("405"):

@@ -35,6 +35,7 @@ PostgreSQL work cannot leak in. From the repository root:
 
 ```sh
 sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_initial.sql
+sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/002_last_management_update.sql
 sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/seed/demo.sql
 sh scripts/with-project-db.sh python -m homepot.mobivisor.app
 ```
@@ -123,7 +124,8 @@ keeps the directory in the repository.
   time. The stub does not supply one, so the dashboard shows **Unknown**.
 - `Last management update` is `last_management_update`: the management API's
   `updatedAt` value when supplied, otherwise **Unknown**. It is a provider
-  timestamp, not evidence of device connectivity.
+  timestamp, not evidence of device connectivity. It is stored with each
+  observation and appears in the per-terminal history and JSON.
 - Only monitored terminals are listed. Removing one keeps its database row and
   history; it can be re-added from Discover.
 - A recent lookup time alone does not prove device connectivity or POS
