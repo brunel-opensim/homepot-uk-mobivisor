@@ -203,11 +203,11 @@ th, td {{ word-break: break-word; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
 th {{ font-weight: 600; }}
 a {{ color: #2b697d; }}
-nav {{ margin-bottom: 1rem; text-align: center; }}
+nav {{ margin-bottom: 1rem; }}
 nav a {{ margin-right: .75rem; }}
 </style>
-<nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
-<main><p><a href="/">Back to dashboard</a></p><h1>{terminal}</h1>
+<main><nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
+<p><a href="/">Back to dashboard</a></p><h1>{terminal}</h1>
 <p>{site}</p>
 <table><thead><tr><th>Lookup time (UTC)</th><th>Last check-in</th>
 <th>Operating system</th><th>Agent version</th><th>Source</th></tr></thead>
@@ -264,11 +264,11 @@ th, td {{ word-break: break-word; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
 th {{ font-weight: 600; }}
 a {{ color: #2b697d; }}
-nav {{ margin-bottom: 1rem; text-align: center; }}
+nav {{ margin-bottom: 1rem; }}
 nav a {{ margin-right: .75rem; }}
 </style>
-<nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
-<main><p><a href="/">Back to dashboard</a></p><h1>Device discovery</h1>
+<main><nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
+<p><a href="/">Back to dashboard</a></p><h1>Device discovery</h1>
 <p>Devices reported by MobiVisor. Mapped devices already exist in
 the local database.</p>
 <table><thead><tr><th>Device ID</th><th>Name</th><th>User</th><th>Environment</th>
@@ -335,11 +335,11 @@ table {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
 th, td {{ word-break: break-word; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
 th {{ font-weight: 600; }}
-nav {{ margin-bottom: 1rem; text-align: center; }}
+nav {{ margin-bottom: 1rem; }}
 nav a {{ margin-right: .75rem; }}
 </style>
-<nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
-<main><h1>{site}</h1>
+<main><nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
+<h1>{site}</h1>
 <table><thead><tr><th>Terminal</th><th>Operating system</th><th>Agent version</th>
 <th>Last check-in</th><th>Last management update</th><th>Lookup time (UTC)</th>
 <th>Source</th><th>Action</th></tr></thead>
