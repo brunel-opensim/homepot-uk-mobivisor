@@ -194,8 +194,8 @@ def render_terminal(site_name: str, terminal_name: str, history: list[dict]) -> 
 body {{ margin: 2rem auto; padding: 0 1rem; max-width: 100%;
         font: 1rem/1.5 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }}
 main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
-        width: fit-content;
-        min-width: 100%;
+        width: 80%;
+        overflow-x: auto;
         border-radius: 12px; background: white; }}
 table {{ width: 100%; border-collapse: collapse; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
@@ -253,8 +253,8 @@ def render_discovery(devices: list[dict], site_slug: str) -> str:
 body {{ margin: 2rem auto; padding: 0 1rem; max-width: 70rem;
         font: 1rem/1.5 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }}
 main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
-        width: fit-content;
-        min-width: 100%;
+        width: 80%;
+        overflow-x: auto;
         border-radius: 12px; background: white; }}
 table {{ width: 100%; border-collapse: collapse; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
@@ -323,8 +323,8 @@ def render_site(site_name: str, observations: list[dict], site_slug: str = "") -
 body {{ margin: 2rem auto; padding: 0 1rem; max-width: 100%;
         font: 1rem/1.5 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }}
 main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
-        width: fit-content;
-        min-width: 100%;
+        width: 80%;
+        overflow-x: auto;
         border-radius: 12px; background: white; }}
 table {{ width: 100%; border-collapse: collapse; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
