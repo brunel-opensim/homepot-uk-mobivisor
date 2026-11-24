@@ -15,6 +15,7 @@ from .provider import (
     DeviceProvider,
     InvalidResponse,
     Inventory,
+    MobiVisorDeviceProvider,
     ProviderUnavailable,
     lookup_demo_device,
 )
@@ -99,9 +100,11 @@ def render_dashboard(observation):
     fetched_at = escape(observation["observed_at"])
     reported_at = escape(observation["device_reported_at"] or "Unknown")
     source = observation["source"]
-    source_label = escape(
-        "Synthetic MobiVisor data" if source == "mobivisor_stub" else source
-    )
+    source_labels = {
+        "mobivisor_stub": "Synthetic MobiVisor data",
+        "mobivisor": "MobiVisor data",
+    }
+    source_label = escape(source_labels.get(source, source))
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -125,13 +128,20 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
     config = config if config is not None else load_config()
     configure_logging(config.log_dir, console=False)
     if lookup is None:
-
-        def demo_lookup(device_id: str) -> Inventory:
-            return lookup_demo_device(
-                device_id, expected_device_id=config.provider_device_id
+        if config.mobivisor_base_url and config.mobivisor_token:
+            lookup = MobiVisorDeviceProvider(
+                config.mobivisor_base_url,
+                config.mobivisor_token,
+                timeout=config.provider_timeout,
             )
+        else:
 
-        lookup = demo_lookup
+            def demo_lookup(device_id: str) -> Inventory:
+                return lookup_demo_device(
+                    device_id, expected_device_id=config.provider_device_id
+                )
+
+            lookup = demo_lookup
 
     def application(environ, start_response):
         path = environ["PATH_INFO"]

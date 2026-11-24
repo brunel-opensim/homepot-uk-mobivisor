@@ -10,7 +10,7 @@ The goal of the minimised demonstrator is to read enrolled Windows POS terminal 
 | Architecture and release conventions | Complete | [Architecture](architecture.md) and [contributor guide](../CONTRIBUTING.md) are on main. |
 | Initial PostgreSQL schema | Complete | [Database guide](../db/README.md) and migration checks on PostgreSQL 16. |
 | Read-only prototype | Complete | [PR #6](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/6) added the synthetic lookup, dashboard and PostgreSQL tests. [PR #7](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/7) added the typed provider interface and adapter tests. |
-| MobiVisor API access | Pending | Needs current test base URL, read-only scoped token and sanitised device response. |
+| MobiVisor API access | In progress | HTTP adapter and mocked transport tests are implemented. Live verification still needs the UK server, scoped token and enrolled terminal. |
 | Read-only deployment | Pending | Needs authorised lookup from the UK server. |
 
 Update this table when a milestone changes state. Link the implementation PR and
