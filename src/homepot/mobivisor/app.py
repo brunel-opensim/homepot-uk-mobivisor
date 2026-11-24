@@ -18,6 +18,7 @@ from .provider import (
     Inventory,
     MobiVisorDeviceProvider,
     ProviderUnavailable,
+    list_mobivisor_devices,
     lookup_demo_device,
 )
 
@@ -202,6 +203,49 @@ a {{ color: #2b697d; }}
 <tbody>{body}</tbody></table></main></html>"""
 
 
+def render_discovery(devices: list[dict]) -> str:
+    rows = []
+    for device in devices:
+        device_id = escape(str(device.get("device_id") or "Unknown"))
+        name = escape(str(device.get("name") or "Unknown"))
+        user = escape(str(device.get("user") or "Unknown"))
+        environment = escape(str(device.get("environment") or "Unknown"))
+        model = escape(str(device.get("model") or "Unknown"))
+        os_value = escape(str(device.get("operating_system") or "Unknown"))
+        updated = escape(str(device.get("last_management_update") or "Unknown"))
+        mapped = "Yes" if device.get("mapped") else "No"
+        rows.append(
+            "<tr>"
+            f"<td>{device_id}</td><td>{name}</td><td>{user}</td>"
+            f"<td>{environment}</td><td>{model}</td><td>{os_value}</td>"
+            f"<td>{updated}</td><td>{mapped}</td></tr>"
+        )
+    body = (
+        "".join(rows) if rows else ('<tr><td colspan="8">No devices found.</td></tr>')
+    )
+    return f"""<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Device discovery | HOMEPOT UK</title>
+<style>
+body {{ margin: 2rem auto; padding: 0 1rem; max-width: 70rem;
+        font: 1rem/1.5 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }}
+main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
+        border-radius: 12px; background: white; }}
+table {{ width: 100%; border-collapse: collapse; }}
+th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
+th {{ font-weight: 600; }}
+a {{ color: #2b697d; }}
+</style>
+<main><p><a href="/">Back to dashboard</a></p><h1>Device discovery</h1>
+<p>Devices reported by MobiVisor. Mapped devices already exist in
+the local database.</p>
+<table><thead><tr><th>Device ID</th><th>Name</th><th>User</th><th>Environment</th>
+<th>Model</th><th>OS</th><th>Last management update</th>
+<th>Mapped locally</th></tr></thead>
+<tbody>{body}</tbody></table></main></html>"""
+
+
 def render_site(site_name: str, observations: list[dict], site_slug: str = "") -> str:
     rows = []
     for observation in observations:
@@ -257,6 +301,26 @@ th {{ font-weight: 600; }}
 <th>Last check-in</th><th>Last management update</th><th>Lookup time (UTC)</th>
 <th>Source</th></tr></thead>
 <tbody>{body}</tbody></table></main></html>"""
+
+
+def discover_devices(config: Config):
+    if not (config.mobivisor_base_url and config.mobivisor_token):
+        return None
+    devices = list_mobivisor_devices(
+        config.mobivisor_base_url,
+        config.mobivisor_token,
+        timeout=config.provider_timeout,
+    )
+    with psycopg.connect("", connect_timeout=5) as conn:
+        mapped = {
+            row[0]
+            for row in conn.execute(
+                "SELECT mobivisor_device_id FROM devices"
+            ).fetchall()
+        }
+    for device in devices:
+        device["mapped"] = device.get("device_id") in mapped
+    return devices
 
 
 def create_app(lookup: DeviceProvider | None = None, config: Config | None = None):
@@ -328,6 +392,46 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
                     if not observations:
                         status, message = "404 Not Found", "Terminal not found"
                         observations = None
+        elif path == "/api/discover":
+            try:
+                devices = discover_devices(config)
+            except ProviderUnavailable:
+                logger.exception("Provider unavailable")
+                status, message = "503 Service Unavailable", "Provider unavailable"
+            except psycopg.Error:
+                logger.exception("Database unavailable")
+                status, message = "503 Service Unavailable", "Database unavailable"
+            except InvalidResponse:
+                logger.warning("Invalid provider response")
+                status, message = "502 Bad Gateway", "Invalid provider response"
+            else:
+                if devices is None:
+                    status, message = (
+                        "503 Service Unavailable",
+                        "Live adapter not configured",
+                    )
+                else:
+                    observations = devices
+        elif path == "/discover":
+            try:
+                devices = discover_devices(config)
+            except ProviderUnavailable:
+                logger.exception("Provider unavailable")
+                status, message = "503 Service Unavailable", "Provider unavailable"
+            except psycopg.Error:
+                logger.exception("Database unavailable")
+                status, message = "503 Service Unavailable", "Database unavailable"
+            except InvalidResponse:
+                logger.warning("Invalid provider response")
+                status, message = "502 Bad Gateway", "Invalid provider response"
+            else:
+                if devices is None:
+                    status, message = (
+                        "503 Service Unavailable",
+                        "Live adapter not configured",
+                    )
+                else:
+                    observations = devices
         elif path.startswith("/terminals/"):
             terminal_name = unquote(path[len("/terminals/") :])
             site_slug = config.site_slug
@@ -363,7 +467,12 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
             status, message = "404 Not Found", "Page not found"
 
         content_type = "text/plain; charset=utf-8"
-        if path.startswith("/api/terminals/") and path.endswith("/history"):
+        if path == "/api/discover":
+            content_type = "application/json"
+            body = json.dumps(
+                observations if observations is not None else {"error": message}
+            )
+        elif path.startswith("/api/terminals/") and path.endswith("/history"):
             content_type = "application/json"
             body = json.dumps(
                 observations if observations is not None else {"error": message}
@@ -378,6 +487,9 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
                 body = json.dumps(
                     observations if observations is not None else {"error": message}
                 )
+        elif path == "/discover":
+            content_type = "text/html; charset=utf-8"
+            body = render_discovery(observations if observations is not None else [])
         elif path.startswith("/terminals/"):
             content_type = "text/html; charset=utf-8"
             terminal_name = unquote(path[len("/terminals/") :])
