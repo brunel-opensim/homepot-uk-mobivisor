@@ -197,12 +197,18 @@ main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
         width: 80%;
         margin: 0 auto;
         overflow-x: auto;
-        border-radius: 12px; background: white; }}
+        border-radius: 12px; background: white;
+        box-shadow: 0 10px 30px rgba(15, 23, 42, .08); }}
 table {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
 th, td {{ word-break: break-word; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
-th {{ font-weight: 600; }}
-a {{ color: #2b697d; }}
+tbody tr:hover {{ background: #f8fafc; }}
+th {{ font-weight: 600; background: #e2e8f0; }}
+a {{ color: #2b697d; text-decoration: none; }}
+a:hover {{ text-decoration: underline; }}
+button {{ background: #2b697d; color: white; border: 0; border-radius: 6px;
+          padding: .35rem .7rem; cursor: pointer; font: inherit; }}
+button:hover {{ background: #1f4f5f; }}
 nav {{ margin-bottom: 1rem; }}
 nav a {{ margin-right: .75rem; }}
 </style>
@@ -258,12 +264,18 @@ main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
         width: 80%;
         margin: 0 auto;
         overflow-x: auto;
-        border-radius: 12px; background: white; }}
+        border-radius: 12px; background: white;
+        box-shadow: 0 10px 30px rgba(15, 23, 42, .08); }}
 table {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
 th, td {{ word-break: break-word; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
-th {{ font-weight: 600; }}
-a {{ color: #2b697d; }}
+tbody tr:hover {{ background: #f8fafc; }}
+th {{ font-weight: 600; background: #e2e8f0; }}
+a {{ color: #2b697d; text-decoration: none; }}
+a:hover {{ text-decoration: underline; }}
+button {{ background: #2b697d; color: white; border: 0; border-radius: 6px;
+          padding: .35rem .7rem; cursor: pointer; font: inherit; }}
+button:hover {{ background: #1f4f5f; }}
 nav {{ margin-bottom: 1rem; }}
 nav a {{ margin-right: .75rem; }}
 </style>
@@ -330,11 +342,13 @@ main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
         width: 80%;
         margin: 0 auto;
         overflow-x: auto;
-        border-radius: 12px; background: white; }}
+        border-radius: 12px; background: white;
+        box-shadow: 0 10px 30px rgba(15, 23, 42, .08); }}
 table {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
 th, td {{ word-break: break-word; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
-th {{ font-weight: 600; }}
+tbody tr:hover {{ background: #f8fafc; }}
+th {{ font-weight: 600; background: #e2e8f0; }}
 nav {{ margin-bottom: 1rem; }}
 nav a {{ margin-right: .75rem; }}
 </style>
