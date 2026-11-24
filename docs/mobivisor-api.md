@@ -1,10 +1,9 @@
 # MobiVisor integration guide
 
 This guide describes the boundary between the UK application and Dealdio's
-MobiVisor deployment. For the minimised demonstrator, only
-`GET /devices/{deviceId}` is in scope; the action routes below are deferred.
-Use it alongside the [architecture](architecture.md) and
-[roadmap](roadmap.md) when implementing an endpoint.
+MobiVisor deployment. The read-only device endpoints are in scope; the action
+routes below are deferred. Use it alongside the [architecture](architecture.md) and
+[roadmap](roadmap.md).
 
 ```mermaid
 flowchart TB
@@ -43,10 +42,16 @@ flowchart TB
 
 ## JSON endpoints
 
-- `GET /api/terminals` returns the normalized inventory for every terminal in the
-  configured (or `?site=<slug>`) site.
+- `GET /api/terminals` returns the normalized inventory for every monitored
+  terminal in the configured (or `?site=<slug>`) site.
 - `GET /api/terminals/{terminal}` returns the normalized inventory for one
-  terminal. Terminal names in the dashboard link to this endpoint.
+  terminal. The dashboard's `(JSON)` link opens this endpoint.
+- `GET /api/terminals/{terminal}/history` returns stored observations for one
+  terminal, newest first and limited to 20 records.
+- `GET /api/discover` returns devices from MobiVisor with a `mapped` flag
+  showing whether each is currently monitored on the dashboard.
+- `GET /discover` renders the same list as an HTML page with Add/Mapped actions.
+  Discovery requires live credentials; in synthetic mode it shows no devices.
 
 ## How a device lookup works
 
@@ -54,24 +59,24 @@ flowchart TB
    to the MobiVisor backend. The agent's enrolment, local transport and
    WebSocket connection are part of the MobiVisor deployment.
 2. The UK dashboard calls the UK application. The application resolves the
-   configured site and MobiVisor device ID from PostgreSQL and asks its
-   provider adapter for the terminal's inventory.
-3. In live mode, the adapter will call the MobiVisor management API with a
-   service token. It will validate and map the response to `Inventory`.
-   The application records the observation in PostgreSQL and returns the
-   result through the dashboard or `GET /api/terminals`.
+   configured site and MobiVisor device ID for each monitored terminal from
+   PostgreSQL and asks its provider adapter for that terminal's inventory.
+3. In live mode, the adapter calls the MobiVisor management API with a service
+   token, validates and maps the response to `Inventory`, and the application
+   records the observation in PostgreSQL. The result is returned through the
+   dashboard, `/terminals/{terminal}` or `GET /api/terminals`.
 
-The current provider is synthetic. Its sample keys are internal fixtures.
-The Windows agent's status and acknowledgement payloads describe traffic
-from the agent to MobiVisor. They are a separate contract from responses
-returned by the management API.
+The synthetic provider is used in local development and CI. Its sample keys are
+internal fixtures. The Windows agent's status and acknowledgement payloads
+describe traffic from the agent to MobiVisor. They are a separate contract from
+responses returned by the management API.
 
 ## Documented management API
 
 | Provider route | Purpose in this project |
 | --- | --- |
-| `GET /devices/{deviceId}` | First live endpoint. Look up one enrolled Windows POS terminal by its management API ID. |
-| `GET /devices` | Future inventory discovery. Confirm list envelope, pagination and filters with Dealdio before using it. |
+| `GET /devices/{deviceId}` | Implemented. Look up one enrolled Windows POS terminal by its management API ID. |
+| `GET /devices` | Implemented for discovery. The adapter expects a JSON array and does not handle pagination; confirm filtering behaviour with Dealdio. |
 | `PUT /devices/{deviceId}/actions` | Candidate for a later manual action. Confirm the route, action vocabulary, payload and returned correlation identifier for Device Info before implementation. |
 | `GET /devicescommands/{device_command_id}` | Candidate for reading a correlated result. Confirm access, response fields and how an agent acknowledgement appears here. |
 
@@ -79,39 +84,43 @@ Use the deployment's HTTPS base URL and send `Authorization: Bearer <JWT>`
 from the server-side adapter. The vendor guide describes an exported service
 token as a Base64 container with `token` and `url` entries. Use the JWT within
 that container as the bearer credential. Configure the approved URL and the
-JWT server-side, with read scope for the first lookup. Keep the JWT, real
-device IDs and raw deployment payloads out of the browser, Git and CI logs.
+JWT server-side, with read scope for lookups. Keep the JWT, raw deployment
+payloads and CI output server-side; device IDs are shown in the local UI for
+mapping but should stay out of issue and PR evidence.
 
-## Implement the first endpoint
+## Provider adapter and mapping
 
-- Reuse `DeviceProvider` and `Inventory` in
-  [provider.py](../src/homepot/mobivisor/provider.py). Keep HTTP transport
-  and wire mapping behind that interface. Resolve the target from the
-  application's existing database mapping and use the stored provider ID as a
-  single encoded URL path segment. Apply a bounded HTTP timeout.
-- Use a sanitised successful response from Dealdio as the fixture. Confirm
-  the response envelope, management device ID, Windows OS field and agent
-  version field. Treat the management ID and the agent UDID as separate
-  identifiers until their relationship is verified. Keep the restaurant site
+- `DeviceProvider` and `Inventory` live in
+  [provider.py](../src/homepot/mobivisor/provider.py). HTTP transport and wire
+  mapping stay behind that interface. The target is resolved from the
+  application's database mapping and the stored provider ID is used as a
+  single encoded URL path segment. Requests use a bounded HTTP timeout.
+- A sanitised successful response from Dealdio is kept as a fixture. The
+  adapter validates the response envelope, management device ID, Windows OS
+  field and agent version field. `status.kernel_version` maps to
+  `operating_system`, and `status.bor_secure_version_name` maps to
+  `agent_version`. The management ID and agent UDID are treated as separate
+  identifiers until their relationship is verified. The restaurant site stays
   in PostgreSQL.
-- Map a confirmed device report timestamp to an aware datetime. Keep
-  `device_reported_at` absent when its meaning is unverified. The application
-  records the fetch time as `observed_at`. A successful fetch is evidence of
-  API availability. It does not establish terminal connectivity or POS
-  application health. The Phase 2 specification describes monitor telemetry
+- `updatedAt` maps to `last_management_update`. A confirmed device report
+  timestamp would map to an aware `device_reported_at`; until its meaning is
+  verified, that field stays unset and the dashboard shows **Unknown**. The
+  application records the fetch time as `observed_at`. A successful fetch is
+  evidence of API availability. It does not establish terminal connectivity or
+  POS application health. The Phase 2 specification describes monitor telemetry
   triggered through the Monitor tab, so confirm what updates the management
   API timestamp with that tab closed.
-- Preserve the existing application error contract. A confirmed missing
-  terminal maps to `DeviceMissing`, a timeout or unavailable provider to
-  `ProviderUnavailable`, and invalid JSON, a mismatched device identity or
-  an invalid payload to `InvalidResponse`. Treat access errors as provider
-  failures and keep diagnostic details on the server. Failed lookups must
-  leave observation history intact.
-- Keep synthetic mode for local development and CI. Test response mapping,
-  missing fields, missing devices, timeouts and malformed responses with
-  mocked transport. Verify the normalised result through the existing
-  PostgreSQL integration tests. Verify live behaviour from the UK server
-  once the scoped credential and test terminal are available.
+- The error contract is: a confirmed missing terminal maps to `DeviceMissing`,
+  a timeout or unavailable provider to `ProviderUnavailable`, and invalid JSON,
+  a mismatched device identity or an invalid payload to `InvalidResponse`.
+  Treat access errors as provider failures and keep diagnostic details on the
+  server. Failed lookups leave observation history intact.
+- Synthetic mode remains the default for local development and CI. Response
+  mapping, missing fields, missing devices, timeouts and malformed responses
+  are tested with mocked transport, and the normalised result is verified
+  through the PostgreSQL integration tests. Live behaviour still needs
+  verification from the UK server once the scoped credential and test terminal
+  are available.
 
 ## Later action integration
 

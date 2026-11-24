@@ -4,7 +4,15 @@ The HOMEPOT UK food and restaurant use case has two independently deployed imple
 
 The Korean taxi demonstrator provides the reference pattern: its platform sends a device request through an MDM Integration Hub, which maps the device ID, calls MobiVisor and returns the outcome. The UK Integration API plays that role for restaurant operators.
 
-**Current implementation:** The read-only lookup path exists. It resolves the seeded terminals for a configured site, calls either the synthetic provider or the MobiVisor HTTP adapter, and records an observation. Live API access still needs verification from the UK server using the contract items in the [integration guide](mobivisor-api.md). Action submission, operator authentication and AI features are deferred in the [roadmap](roadmap.md).
+**Current implementation:** The read-only lookup path and local device mapping
+controls exist. The app resolves the monitored terminals for a configured site,
+calls either the synthetic provider or the MobiVisor HTTP adapter, records an
+observation, and renders a dashboard with per-terminal history and JSON
+endpoints. The Discover page lists devices from MobiVisor's `GET /devices` and
+lets an operator add or remove them from the local dashboard. Live API access
+still needs verification from the UK server; MobiVisor action submission,
+operator authentication and AI features are deferred in the
+[roadmap](roadmap.md).
 
 ## Read-only lookup (current scope)
 
@@ -15,7 +23,7 @@ sequenceDiagram
     participant DB as PostgreSQL
     participant MDM as MobiVisor management API
     UI->>API: Request terminal lookup
-    API->>DB: Resolve site and provider device ID
+    API->>DB: Resolve site and monitored provider device IDs
     API->>MDM: GET /devices/{deviceId}
     MDM-->>API: Inventory response
     API->>DB: Record observation
@@ -24,32 +32,53 @@ sequenceDiagram
 
 | Component | Current responsibility |
 | --- | --- |
-| UK operator dashboard | Show all terminals for a site in a compact table, with terminal names linking to their JSON view. |
-| UK Integration API | Resolve the mapped device ID, call the provider adapter and record the observation. |
-| PostgreSQL | Store site/device mappings and observation history. |
+| UK operator dashboard | Show monitored terminals for a site in a compact table, with links to per-terminal history and JSON views. Provide a Discover page to add or remove devices. |
+| UK Integration API | Resolve mapped device IDs, call the provider adapter, record observations and expose JSON endpoints. |
+| PostgreSQL | Store site/device mappings, the `monitored` flag and observation history. |
 | MobiVisor | Provide enrolled Windows terminal inventory through its management API. |
 
+### Routes
+
+| Route | Responsibility |
+| --- | --- |
+| `GET /` | Dashboard of monitored terminals for the configured site. |
+| `GET /discover` | MobiVisor device list with Add/Mapped actions. |
+| `GET /terminals/{terminal}` | HTML observation history for one terminal. |
+| `GET /api/terminals` | JSON inventory for all monitored terminals. |
+| `GET /api/terminals/{terminal}` | JSON inventory for one terminal. |
+| `GET /api/terminals/{terminal}/history` | JSON observation history for one terminal. |
+| `GET /api/discover` | JSON device list with a `mapped` flag. |
+| `POST /devices` | Add or re-enable a device on the configured site. |
+| `POST /devices/remove` | Set `monitored = false`; history is preserved. |
+
+Add and remove change only the local `devices.monitored` column. They do not
+call MobiVisor and are currently unauthenticated, so the app is intended for
+loopback use until operator authentication is added.
+
 The app records `observed_at` (UK API fetch time) separately from
-`device_reported_at` (a provider-supplied device report time, when confirmed).
-A successful fetch proves API availability, not terminal connectivity or POS
+`device_reported_at` (a provider-supplied device report time, when confirmed)
+and `last_management_update` (the management API's `updatedAt` value). A
+successful fetch proves API availability, not terminal connectivity or POS
 application health.
 
 ## First demonstrator milestone
 
-Use one restaurant site and one enrolled Windows POS terminal.
+Use one restaurant site and the enrolled Windows POS terminals configured for it.
 
 1. Keep the read-only lookup working with the synthetic provider in local development and CI.
 2. Confirm the live base URL, scoped read-only token and sanitised response with Dealdio.
-3. Replace the stub with one HTTP adapter behind `DeviceProvider`, then verify the lookup from the UK server.
+3. The HTTP adapter behind `DeviceProvider` is implemented; verify the lookup from the UK server once the scoped credential is available.
 
-The [integration guide](mobivisor-api.md) defines the current boundary and the
-exact contract questions.
+The [integration guide](mobivisor-api.md) defines the provider boundary and the
+remaining contract questions. The
+[roadmap](roadmap.md) records implementation status.
 
 ## Deferred design
 
-Action submission, outcome recording, operator authentication and site scoping
-are not part of the minimised deployment. The sequence below is a future target,
-contingent on Dealdio confirming a supported action and result contract.
+MobiVisor action submission, outcome recording, operator authentication and
+further site scoping are not part of the minimised deployment. The sequence
+below is a future target, contingent on Dealdio confirming a supported action
+and result contract. Local add/remove of devices is not a MobiVisor action.
 
 ```mermaid
 sequenceDiagram
