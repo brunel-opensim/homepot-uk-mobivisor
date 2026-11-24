@@ -234,7 +234,6 @@ def render_discovery(devices: list[dict], site_slug: str) -> str:
         model = escape(str(device.get("model") or "Unknown"))
         os_value = escape(str(device.get("operating_system") or "Unknown"))
         updated = escape(str(device.get("last_management_update") or "Unknown"))
-        mapped = "Yes" if device.get("mapped") else "No"
         if device.get("mapped"):
             action = "Mapped"
         else:
@@ -250,10 +249,10 @@ def render_discovery(devices: list[dict], site_slug: str) -> str:
             "<tr>"
             f"<td>{device_id}</td><td>{name}</td><td>{user}</td>"
             f"<td>{environment}</td><td>{model}</td><td>{os_value}</td>"
-            f"<td>{updated}</td><td>{mapped}</td><td>{action}</td></tr>"
+            f"<td>{updated}</td><td>{action}</td></tr>"
         )
     body = (
-        "".join(rows) if rows else ('<tr><td colspan="9">No devices found.</td></tr>')
+        "".join(rows) if rows else ('<tr><td colspan="8">No devices found.</td></tr>')
     )
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8">
@@ -289,7 +288,7 @@ nav a {{ margin-right: .75rem; }}
 the local database.</p>
 <table><thead><tr><th>Device ID</th><th>Name</th><th>User</th><th>Environment</th>
 <th>Model</th><th>OS</th><th>Last management update</th>
-<th>Mapped locally</th><th>Action</th></tr></thead>
+<th>Action</th></tr></thead>
 <tbody>{body}</tbody></table></main></html>"""
 
 
