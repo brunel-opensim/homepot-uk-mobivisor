@@ -66,6 +66,9 @@ The prototype reads its settings from the environment. Copy the values from
 | `HOMEPOT_HOST` | `127.0.0.1` | Loopback listener host. |
 | `HOMEPOT_PORT` | `8000` | Listener port. |
 | `HOMEPOT_LOG_DIR` | `logs` | Directory for the rotating log file. |
+| `HOMEPOT_MOBIVISOR_BASE_URL` | unset | Optional MobiVisor management API base URL. When set with a token, the app uses the live adapter instead of the stub. |
+| `HOMEPOT_MOBIVISOR_TOKEN` | unset | Optional bearer JWT for the live adapter. Keep this server-side. |
+| `HOMEPOT_PROVIDER_TIMEOUT` | `10` | Timeout in seconds for live provider requests. |
 
 The wrapper pins `PGUSER` and `PGDATABASE` to this project and clears inherited
 `PG*` settings. Override them with `HOMEPOT_MOBIVISOR_PGUSER`,

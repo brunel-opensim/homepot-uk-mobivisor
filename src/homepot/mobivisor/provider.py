@@ -1,8 +1,16 @@
-"""Synthetic provider and mapping for the read-only prototype."""
+"""Synthetic and live MobiVisor providers for the read-only prototype."""
 
+from __future__ import annotations
+
+import json
+import os
+import ssl
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import Callable, Protocol
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote
+from urllib.request import Request, urlopen
 
 
 class DeviceMissing(Exception):
@@ -15,6 +23,14 @@ class ProviderUnavailable(Exception):
 
 class InvalidResponse(ValueError):
     """The provider returned an unexpected device payload."""
+
+
+class ProviderHTTPError(Exception):
+    """An HTTP response with a non-success status from the provider."""
+
+    def __init__(self, status_code: int) -> None:
+        super().__init__(f"provider returned HTTP {status_code}")
+        self.status_code = status_code
 
 
 @dataclass(frozen=True)
@@ -57,3 +73,117 @@ def map_inventory(payload: object, device_id: str) -> Inventory:
     if any(value is not None and not isinstance(value, str) for value in (os, version)):
         raise InvalidResponse
     return Inventory(os, version, source="mobivisor_stub")
+
+
+Transport = Callable[[str, dict[str, str], float], tuple[int, bytes]]
+
+
+def _ssl_context() -> ssl.SSLContext | None:
+    try:
+        import certifi  # type: ignore[import-not-found]
+
+        return ssl.create_default_context(  # type: ignore[no-any-return]
+            cafile=certifi.where()
+        )
+    except Exception:
+        pass
+    for candidate in (
+        "/etc/ssl/cert.pem",
+        "/etc/ssl/certs/ca-certificates.crt",
+        "/etc/pki/tls/certs/ca-bundle.crt",
+    ):
+        if os.path.isfile(candidate):
+            try:
+                return ssl.create_default_context(cafile=candidate)
+            except Exception:
+                continue
+    return None
+
+
+def _default_transport(
+    url: str, headers: dict[str, str], timeout: float
+) -> tuple[int, bytes]:
+    request = Request(url, headers=headers)
+    context = _ssl_context()
+    try:
+        with urlopen(request, timeout=timeout, context=context) as response:
+            return response.getcode(), response.read()
+    except HTTPError as exc:
+        raise ProviderHTTPError(exc.code) from exc
+    except (URLError, TimeoutError, OSError, ValueError) as exc:
+        raise ProviderUnavailable(str(exc)) from exc
+
+
+class MobiVisorDeviceProvider:
+    """HTTP adapter for Dealdio's MobiVisor management API.
+
+    Only ``GET /devices/{deviceId}`` is used. Transport is injectable so the
+    adapter can be tested without network access.
+    """
+
+    def __init__(
+        self,
+        base_url: str,
+        token: str,
+        *,
+        timeout: float = 10.0,
+        transport: Transport | None = None,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.token = token
+        self.timeout = timeout
+        self._transport = transport if transport is not None else _default_transport
+
+    def __call__(self, device_id: str) -> Inventory:
+        url = f"{self.base_url}/devices/{quote(device_id, safe='')}"
+        headers = {
+            "Authorization": f"Bearer {self.token}",
+            "Accept": "application/json",
+        }
+        try:
+            status_code, body = self._transport(url, headers, self.timeout)
+        except ProviderHTTPError as exc:
+            if exc.status_code == 404:
+                raise DeviceMissing from exc
+            raise ProviderUnavailable(str(exc)) from exc
+        except (ProviderUnavailable, DeviceMissing, InvalidResponse):
+            raise
+        except Exception as exc:  # pragma: no cover - defensive
+            raise ProviderUnavailable(str(exc)) from exc
+
+        if status_code != 200:
+            if status_code == 404:
+                raise DeviceMissing
+            raise ProviderUnavailable(f"provider returned HTTP {status_code}")
+
+        try:
+            payload = json.loads(body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise InvalidResponse(str(exc)) from exc
+
+        if not isinstance(payload, dict) or payload.get("_id") != device_id:
+            raise InvalidResponse
+
+        status = payload.get("status")
+        if status is not None and not isinstance(status, dict):
+            raise InvalidResponse
+
+        operating_system: str | None = None
+        agent_version: str | None = None
+        if isinstance(status, dict):
+            os_value = status.get("kernel_version")
+            version_value = status.get("bor_secure_version_name")
+            if os_value is not None and not isinstance(os_value, str):
+                raise InvalidResponse
+            if version_value is not None and not isinstance(version_value, str):
+                raise InvalidResponse
+            operating_system = os_value
+            agent_version = version_value
+
+        # The management API timestamp's meaning is not yet verified, so it is
+        # intentionally not mapped to device_reported_at.
+        return Inventory(
+            operating_system=operating_system,
+            agent_version=agent_version,
+            source="mobivisor",
+        )

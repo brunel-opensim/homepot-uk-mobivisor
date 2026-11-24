@@ -1,16 +1,26 @@
 import json
 import unittest
 from datetime import UTC, datetime
+from pathlib import Path
 from wsgiref.util import setup_testing_defaults
 
 import psycopg
 
 from homepot.mobivisor.app import create_app
+from homepot.mobivisor.config import Config
 from homepot.mobivisor.provider import (
     DeviceMissing,
     Inventory,
     ProviderUnavailable,
     map_inventory,
+)
+
+DEMO_CONFIG = Config(
+    site_slug="demo-restaurant",
+    provider_device_id="demo-pos-1",
+    host="127.0.0.1",
+    port=8000,
+    log_dir=Path("logs"),
 )
 
 
@@ -40,14 +50,14 @@ def observations():
 
 class TerminalTest(unittest.TestCase):
     def test_success_and_failure_paths(self):
-        status, body = request(create_app(), "/api/terminal")
+        status, body = request(create_app(config=DEMO_CONFIG), "/api/terminal")
         self.assertEqual(status, "200 OK")
         data = json.loads(body)
         self.assertEqual(data["terminal"], "Windows POS 1")
         self.assertEqual(data["site"], "Demo Restaurant")
         self.assertIsNone(data["device_reported_at"])
 
-        status, body = request(create_app(), "/")
+        status, body = request(create_app(config=DEMO_CONFIG), "/")
         self.assertEqual(status, "200 OK")
         self.assertIn("Windows 11", body)
         self.assertIn("<dt>Last check-in</dt><dd>Unknown</dd>", body)
@@ -77,11 +87,15 @@ class TerminalTest(unittest.TestCase):
             (malformed, "502 Bad Gateway"),
         ):
             with self.subTest(expected=expected):
-                status, _ = request(create_app(lookup), "/api/terminal")
+                status, _ = request(
+                    create_app(lookup, config=DEMO_CONFIG), "/api/terminal"
+                )
                 self.assertEqual(status, expected)
                 self.assertEqual(observations(), before)
 
-        status, _ = request(create_app(), "/api/terminal", method="POST")
+        status, _ = request(
+            create_app(config=DEMO_CONFIG), "/api/terminal", method="POST"
+        )
         self.assertEqual(status, "405 Method Not Allowed")
         self.assertEqual(observations(), before)
 
@@ -92,7 +106,7 @@ class TerminalTest(unittest.TestCase):
             self.assertEqual(device_id, "demo-pos-1")
             return Inventory("Windows 10", None, "test_adapter", report_time)
 
-        status, body = request(create_app(lookup), "/api/terminal")
+        status, body = request(create_app(lookup, config=DEMO_CONFIG), "/api/terminal")
         self.assertEqual(status, "200 OK")
         data = json.loads(body)
         self.assertEqual(data["source"], "test_adapter")
@@ -100,7 +114,7 @@ class TerminalTest(unittest.TestCase):
         expected = (report_time, "test_adapter", "Windows 10")
         self.assertEqual(observations()[-1][1:], expected)
 
-        status, body = request(create_app(lookup), "/")
+        status, body = request(create_app(lookup, config=DEMO_CONFIG), "/")
         self.assertEqual(status, "200 OK")
         self.assertIn(report_time.isoformat(), body)
         self.assertIn("test_adapter", body)
