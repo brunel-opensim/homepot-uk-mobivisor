@@ -203,7 +203,7 @@ th, td {{ word-break: break-word; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
 th {{ font-weight: 600; }}
 a {{ color: #2b697d; }}
-nav {{ margin-bottom: 1rem; }}
+nav {{ margin-bottom: 1rem; text-align: center; }}
 nav a {{ margin-right: .75rem; }}
 </style>
 <nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
@@ -264,7 +264,7 @@ th, td {{ word-break: break-word; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
 th {{ font-weight: 600; }}
 a {{ color: #2b697d; }}
-nav {{ margin-bottom: 1rem; }}
+nav {{ margin-bottom: 1rem; text-align: center; }}
 nav a {{ margin-right: .75rem; }}
 </style>
 <nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
@@ -335,7 +335,7 @@ table {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
 th, td {{ word-break: break-word; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
 th {{ font-weight: 600; }}
-nav {{ margin-bottom: 1rem; }}
+nav {{ margin-bottom: 1rem; text-align: center; }}
 nav a {{ margin-right: .75rem; }}
 </style>
 <nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
