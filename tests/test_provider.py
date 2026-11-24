@@ -144,6 +144,7 @@ class MobiVisorProviderTest(unittest.TestCase):
         self.assertEqual(inventory.agent_version, "windows-mdm-0.1")
         self.assertEqual(inventory.source, "mobivisor")
         self.assertIsNone(inventory.device_reported_at)
+        self.assertIsNotNone(inventory.last_management_update)
 
     def test_missing_status_fields_are_allowed(self):
         payload = {"_id": "demo-pos-1"}
