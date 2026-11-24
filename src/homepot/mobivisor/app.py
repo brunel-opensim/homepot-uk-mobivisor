@@ -382,7 +382,7 @@ def discover_devices(config: Config):
         mapped = {
             row[0]
             for row in conn.execute(
-                "SELECT mobivisor_device_id FROM devices"
+                "SELECT mobivisor_device_id FROM devices WHERE monitored = true"
             ).fetchall()
         }
     for device in devices:
