@@ -191,10 +191,11 @@ def render_terminal(site_name: str, terminal_name: str, history: list[dict]) -> 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{terminal} history | HOMEPOT UK</title>
 <style>
-body {{ margin: 2rem auto; padding: 0 1rem; max-width: 80rem;
+body {{ margin: 2rem auto; padding: 0 1rem; max-width: 100%;
         font: 1rem/1.5 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }}
 main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
-        overflow-x: auto;
+        width: fit-content;
+        min-width: 100%;
         border-radius: 12px; background: white; }}
 table {{ width: 100%; border-collapse: collapse; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
@@ -252,7 +253,8 @@ def render_discovery(devices: list[dict], site_slug: str) -> str:
 body {{ margin: 2rem auto; padding: 0 1rem; max-width: 70rem;
         font: 1rem/1.5 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }}
 main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
-        overflow-x: auto;
+        width: fit-content;
+        min-width: 100%;
         border-radius: 12px; background: white; }}
 table {{ width: 100%; border-collapse: collapse; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
@@ -318,10 +320,11 @@ def render_site(site_name: str, observations: list[dict], site_slug: str = "") -
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{site} | HOMEPOT UK</title>
 <style>
-body {{ margin: 2rem auto; padding: 0 1rem; max-width: 80rem;
+body {{ margin: 2rem auto; padding: 0 1rem; max-width: 100%;
         font: 1rem/1.5 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }}
 main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
-        overflow-x: auto;
+        width: fit-content;
+        min-width: 100%;
         border-radius: 12px; background: white; }}
 table {{ width: 100%; border-collapse: collapse; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
