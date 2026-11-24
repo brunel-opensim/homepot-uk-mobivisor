@@ -209,7 +209,7 @@ a {{ color: #2b697d; text-decoration: none; }}
 a:hover {{ text-decoration: underline; }}
 button {{ background: #2b697d; color: white; border: 0; border-radius: 6px;
           padding: .35rem .7rem; cursor: pointer; font: inherit;
-          white-space: nowrap; }}
+          white-space: nowrap; min-width: 5rem; }}
 button:hover {{ background: #1f4f5f; }}
 nav {{ margin-bottom: 1rem; }}
 nav a {{ margin-right: .75rem; }}
@@ -278,7 +278,7 @@ a {{ color: #2b697d; text-decoration: none; }}
 a:hover {{ text-decoration: underline; }}
 button {{ background: #2b697d; color: white; border: 0; border-radius: 6px;
           padding: .35rem .7rem; cursor: pointer; font: inherit;
-          white-space: nowrap; }}
+          white-space: nowrap; min-width: 5rem; }}
 button:hover {{ background: #1f4f5f; }}
 nav {{ margin-bottom: 1rem; }}
 nav a {{ margin-right: .75rem; }}
