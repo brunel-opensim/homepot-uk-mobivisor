@@ -59,7 +59,7 @@ flowchart TB
 3. In live mode, the adapter will call the MobiVisor management API with a
    service token. It will validate and map the response to `Inventory`.
    The application records the observation in PostgreSQL and returns the
-   result through the dashboard or `GET /api/terminal`.
+   result through the dashboard or `GET /api/terminals`.
 
 The current provider is synthetic. Its sample keys are internal fixtures.
 The Windows agent's status and acknowledgement payloads describe traffic

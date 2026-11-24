@@ -9,12 +9,12 @@ Standalone MobiVisor dashboard and integration API for the HOMEPOT UK food and r
 
 ## Current status
 
-This repository is a read-only local prototype. It looks up one seeded demo
-terminal, renders a dashboard and JSON endpoint, and records each successful
-lookup in PostgreSQL. The minimised deployment goal is to replace the stub with
-one MobiVisor API adapter and verify that lookup from the UK server. Operator
-authentication, site scoping, actions and AI features are deferred in the
-[roadmap](docs/roadmap.md), not implemented behaviour.
+This repository is a read-only local prototype. It looks up the seeded demo
+terminals for a site, renders a dashboard and JSON endpoint, and records each
+successful lookup in PostgreSQL. The minimised deployment goal is to replace
+the stub with one MobiVisor API adapter and verify that lookup from the UK
+server. Operator authentication, site scoping, actions and AI features are
+deferred in the [roadmap](docs/roadmap.md), not implemented behaviour.
 
 ## Install and run the local read-only prototype
 
@@ -74,8 +74,8 @@ The wrapper pins `PGUSER` and `PGDATABASE` to this project and clears inherited
 `PG*` settings. Override them with `HOMEPOT_MOBIVISOR_PGUSER`,
 `HOMEPOT_MOBIVISOR_PGDATABASE`, `HOMEPOT_MOBIVISOR_PGHOST`,
 `HOMEPOT_MOBIVISOR_PGPORT` and `HOMEPOT_MOBIVISOR_PGPASSWORD` if needed.
-Changing the site or device settings requires a matching row in the database,
-and the stub provider only answers the configured demo device ID.
+Changing the site requires a matching row in the database, and the stub
+provider only answers the configured demo device ID.
 
 ## Logging
 
