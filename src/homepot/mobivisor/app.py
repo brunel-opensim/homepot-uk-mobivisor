@@ -195,6 +195,7 @@ body {{ margin: 2rem auto; padding: 0 1rem; max-width: 100%;
         font: 1rem/1.5 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }}
 main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
         width: 80%;
+        margin: 0 auto;
         overflow-x: auto;
         border-radius: 12px; background: white; }}
 table {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
@@ -255,6 +256,7 @@ body {{ margin: 2rem auto; padding: 0 1rem; max-width: 70rem;
         font: 1rem/1.5 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }}
 main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
         width: 80%;
+        margin: 0 auto;
         overflow-x: auto;
         border-radius: 12px; background: white; }}
 table {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
@@ -326,6 +328,7 @@ body {{ margin: 2rem auto; padding: 0 1rem; max-width: 100%;
         font: 1rem/1.5 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }}
 main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
         width: 80%;
+        margin: 0 auto;
         overflow-x: auto;
         border-radius: 12px; background: white; }}
 table {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
