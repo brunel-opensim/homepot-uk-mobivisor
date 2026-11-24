@@ -1,5 +1,6 @@
 import json
 import unittest
+from pathlib import Path
 
 from homepot.mobivisor.provider import (
     DeviceMissing,
@@ -125,6 +126,24 @@ class MobiVisorProviderTest(unittest.TestCase):
         )
         with self.assertRaises(InvalidResponse):
             provider("demo-pos-1")
+
+    def test_sanitised_fixture_maps_inventory(self):
+        fixture_path = (
+            Path(__file__).resolve().parent / "fixtures" / "mobivisor_device.json"
+        )
+        payload = json.loads(fixture_path.read_text())
+
+        def transport(url, headers, timeout):
+            return 200, json.dumps(payload).encode()
+
+        provider = MobiVisorDeviceProvider(
+            "https://example.test", "secret", transport=transport
+        )
+        inventory = provider("management-device-id")
+        self.assertEqual(inventory.operating_system, "10.0.0.0")
+        self.assertEqual(inventory.agent_version, "windows-mdm-0.1")
+        self.assertEqual(inventory.source, "mobivisor")
+        self.assertIsNone(inventory.device_reported_at)
 
     def test_missing_status_fields_are_allowed(self):
         payload = {"_id": "demo-pos-1"}
