@@ -4,7 +4,7 @@ import json
 import logging
 from datetime import UTC, datetime
 from html import escape
-from urllib.parse import parse_qs, quote, unquote
+from urllib.parse import parse_qs, quote
 from wsgiref.simple_server import make_server
 
 import psycopg
@@ -25,7 +25,32 @@ from .provider import (
 logger = logging.getLogger("homepot.mobivisor.app")
 
 
-def observe_site(lookup: DeviceProvider, config: Config, site_slug: str):
+class SiteMissing(Exception):
+    """The configured site is not present in the local database."""
+
+
+class BadRequest(Exception):
+    """The request body or query could not be parsed."""
+
+
+def read_form(environ) -> dict[str, list[str]]:
+    """Parse a URL-encoded POST body, rejecting malformed input."""
+    try:
+        length = int(environ.get("CONTENT_LENGTH") or 0)
+        if length < 0:
+            raise ValueError("negative content length")
+        raw_body = environ["wsgi.input"].read(length).decode("utf-8")
+    except (TypeError, ValueError, UnicodeDecodeError) as exc:
+        raise BadRequest(str(exc)) from exc
+    return parse_qs(raw_body)
+
+
+def observe_site(
+    lookup: DeviceProvider,
+    config: Config,
+    site_slug: str,
+    terminal_name: str | None = None,
+):
     logger.debug("Resolving site=%s", site_slug)
     with psycopg.connect("", connect_timeout=5) as conn:
         site = conn.execute(
@@ -33,30 +58,40 @@ def observe_site(lookup: DeviceProvider, config: Config, site_slug: str):
         ).fetchone()
         if site is None:
             logger.warning("Site not found slug=%s", site_slug)
-            raise DeviceMissing
+            raise SiteMissing
         site_id, site_name = site
         devices = conn.execute(
             """
             SELECT id, name, mobivisor_device_id
             FROM devices
-            WHERE site_id = %s AND monitored = true
+            WHERE site_id = %s
+              AND monitored = true
+              AND (%s::text IS NULL OR name = %s)
             ORDER BY id
             """,
-            (site_id,),
+            (site_id, terminal_name, terminal_name),
         ).fetchall()
 
         observations = []
         saw_invalid = False
-        for device_db_id, terminal_name, provider_id in devices:
+        saw_missing = False
+        for device_db_id, observed_terminal, provider_id in devices:
             try:
                 inventory = lookup(provider_id)
-            except DeviceMissing:
-                raise
+            except DeviceMissing as exc:
+                saw_missing = True
+                logger.warning(
+                    "Terminal lookup failed terminal=%s site=%s: %s",
+                    observed_terminal,
+                    site_name,
+                    exc,
+                )
+                continue
             except InvalidResponse as exc:
                 saw_invalid = True
                 logger.warning(
                     "Terminal lookup failed terminal=%s site=%s: %s",
-                    terminal_name,
+                    observed_terminal,
                     site_name,
                     exc,
                 )
@@ -64,7 +99,7 @@ def observe_site(lookup: DeviceProvider, config: Config, site_slug: str):
             except ProviderUnavailable as exc:
                 logger.warning(
                     "Terminal lookup failed terminal=%s site=%s: %s",
-                    terminal_name,
+                    observed_terminal,
                     site_name,
                     exc,
                 )
@@ -88,14 +123,14 @@ def observe_site(lookup: DeviceProvider, config: Config, site_slug: str):
             )
             logger.info(
                 "Observation recorded terminal=%s site=%s source=%s observed_at=%s",
-                terminal_name,
+                observed_terminal,
                 site_name,
                 inventory.source,
                 fetched_at.isoformat(),
             )
             observations.append(
                 {
-                    "terminal": terminal_name,
+                    "terminal": observed_terminal,
                     "device_id": provider_id,
                     "device_db_id": device_db_id,
                     "site": site_name,
@@ -119,6 +154,8 @@ def observe_site(lookup: DeviceProvider, config: Config, site_slug: str):
         if devices and not observations:
             if saw_invalid:
                 raise InvalidResponse
+            if saw_missing:
+                raise DeviceMissing
             raise ProviderUnavailable
     return site_name, observations
 
@@ -296,11 +333,15 @@ def render_site(site_name: str, observations: list[dict], site_slug: str = "") -
                 "mobivisor": "MobiVisor data",
             }.get(source, source)
         )
-        detail_href = f"/terminals/{quote(terminal)}"
+        raw_terminal = observation["terminal"]
+        detail_href = escape(f"/terminals/{quote(raw_terminal, safe='')}")
         if site_slug:
-            json_href = f"/api/terminals/{quote(terminal)}?site={quote(site_slug)}"
+            json_href = escape(
+                f"/api/terminals/{quote(raw_terminal, safe='')}"
+                f"?site={quote(site_slug, safe='')}"
+            )
         else:
-            json_href = f"/api/terminals/{quote(terminal)}"
+            json_href = escape(f"/api/terminals/{quote(raw_terminal, safe='')}")
         terminal_link = (
             f'<a href="{detail_href}">{terminal}</a> '
             f'<a href="{json_href}">(JSON)</a>'
@@ -360,7 +401,7 @@ def add_device(site_slug: str, device_id: str, name: str):
             "SELECT id FROM sites WHERE slug = %s", (site_slug,)
         ).fetchone()
         if site is None:
-            raise DeviceMissing
+            raise SiteMissing
         conn.execute(
             """
             INSERT INTO devices (site_id, mobivisor_device_id, name, monitored)
@@ -428,39 +469,44 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
         observations = None
         message = ""
         if path == "/devices" and method == "POST":
-            length = int(environ.get("CONTENT_LENGTH") or 0)
-            raw_body = environ["wsgi.input"].read(length).decode("utf-8")
-            form = parse_qs(raw_body)
-            site_slug = form.get("site", [config.site_slug])[0]
-            device_id = form.get("device_id", [""])[0]
-            name = form.get("name", [device_id])[0]
             try:
-                add_device(site_slug, device_id, name)
-            except DeviceMissing:
-                status, message = "404 Not Found", "Site not found"
-            except psycopg.Error:
-                logger.exception("Database unavailable")
-                status, message = "503 Service Unavailable", "Database unavailable"
+                form = read_form(environ)
+            except BadRequest:
+                status, message = "400 Bad Request", "Bad request"
             else:
-                start_response("303 See Other", [("Location", "/discover")])
-                return [b""]
+                site_slug = form.get("site", [config.site_slug])[0]
+                device_id = form.get("device_id", [""])[0]
+                name = form.get("name", [device_id])[0]
+                try:
+                    add_device(site_slug, device_id, name)
+                except SiteMissing:
+                    status, message = "404 Not Found", "Site not found"
+                except psycopg.Error:
+                    logger.exception("Database unavailable")
+                    status, message = "503 Service Unavailable", "Database unavailable"
+                else:
+                    start_response("303 See Other", [("Location", "/discover")])
+                    return [b""]
         elif path == "/devices/remove" and method == "POST":
-            length = int(environ.get("CONTENT_LENGTH") or 0)
-            raw_body = environ["wsgi.input"].read(length).decode("utf-8")
-            form = parse_qs(raw_body)
             try:
-                remove_device(int(form.get("db_id", ["0"])[0]))
-            except (ValueError, psycopg.Error):
-                logger.exception("Database unavailable")
-                status, message = "503 Service Unavailable", "Database unavailable"
+                form = read_form(environ)
+                db_id = int(form.get("db_id", ["0"])[0])
+            except (BadRequest, ValueError):
+                status, message = "400 Bad Request", "Bad request"
             else:
-                start_response("303 See Other", [("Location", "/")])
-                return [b""]
+                try:
+                    remove_device(db_id)
+                except psycopg.Error:
+                    logger.exception("Database unavailable")
+                    status, message = "503 Service Unavailable", "Database unavailable"
+                else:
+                    start_response("303 See Other", [("Location", "/")])
+                    return [b""]
         elif method != "GET":
             status, message = "405 Method Not Allowed", "Use GET"
         elif path.startswith("/api/terminals/") and path.endswith("/history"):
             site_slug = query.get("site", [config.site_slug])[0]
-            terminal_name = unquote(path[len("/api/terminals/") : -len("/history")])
+            terminal_name = path[len("/api/terminals/") : -len("/history")]
             try:
                 site_name, _, history = observe_history(
                     config, site_slug, terminal_name
@@ -476,11 +522,15 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
             site_slug = query.get("site", [config.site_slug])[0]
             terminal_filter = None
             if path.startswith("/api/terminals/"):
-                terminal_filter = unquote(path[len("/api/terminals/") :])
+                terminal_filter = path[len("/api/terminals/") :]
             try:
-                site_name, observations = observe_site(lookup, config, site_slug)
-            except DeviceMissing:
+                site_name, observations = observe_site(
+                    lookup, config, site_slug, terminal_filter
+                )
+            except SiteMissing:
                 status, message = "404 Not Found", "Site not found"
+            except DeviceMissing:
+                status, message = "404 Not Found", "Terminal not found"
             except InvalidResponse:
                 logger.warning("Invalid provider response site=%s", site_slug)
                 status, message = "502 Bad Gateway", "Invalid provider response"
@@ -491,15 +541,9 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
                 logger.exception("Database unavailable")
                 status, message = "503 Service Unavailable", "Database unavailable"
             else:
-                if terminal_filter is not None:
-                    observations = [
-                        item
-                        for item in observations
-                        if item["terminal"] == terminal_filter
-                    ]
-                    if not observations:
-                        status, message = "404 Not Found", "Terminal not found"
-                        observations = None
+                if terminal_filter is not None and not observations:
+                    status, message = "404 Not Found", "Terminal not found"
+                    observations = None
         elif path == "/api/discover":
             try:
                 devices = discover_devices(config)
@@ -541,7 +585,7 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
                 else:
                     observations = devices
         elif path.startswith("/terminals/"):
-            terminal_name = unquote(path[len("/terminals/") :])
+            terminal_name = path[len("/terminals/") :]
             site_slug = config.site_slug
             try:
                 site_name, terminal, history = observe_history(
@@ -560,8 +604,10 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
             site_slug = config.site_slug
             try:
                 site_name, observations = observe_site(lookup, config, site_slug)
-            except DeviceMissing:
+            except SiteMissing:
                 status, message = "404 Not Found", "Site not found"
+            except DeviceMissing:
+                status, message = "404 Not Found", "Terminal not found"
             except InvalidResponse:
                 logger.warning("Invalid provider response site=%s", site_slug)
                 status, message = "502 Bad Gateway", "Invalid provider response"
@@ -610,7 +656,7 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
             )
         elif path.startswith("/terminals/"):
             content_type = "text/html; charset=utf-8"
-            terminal_name = unquote(path[len("/terminals/") :])
+            terminal_name = path[len("/terminals/") :]
             body = render_terminal(
                 site_name or config.site_slug,
                 terminal_name,

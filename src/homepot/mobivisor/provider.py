@@ -99,6 +99,8 @@ def list_mobivisor_devices(
     try:
         status_code, body = transport(url, headers, timeout)
     except ProviderHTTPError as exc:
+        if exc.status_code == 400:
+            raise InvalidResponse(str(exc)) from exc
         raise ProviderUnavailable(str(exc)) from exc
     except (ProviderUnavailable, DeviceMissing, InvalidResponse):
         raise
@@ -106,6 +108,8 @@ def list_mobivisor_devices(
         raise ProviderUnavailable(str(exc)) from exc
 
     if status_code != 200:
+        if status_code == 400:
+            raise InvalidResponse("provider returned HTTP 400")
         raise ProviderUnavailable(f"provider returned HTTP {status_code}")
 
     try:
@@ -235,6 +239,8 @@ class MobiVisorDeviceProvider:
         except ProviderHTTPError as exc:
             if exc.status_code == 404:
                 raise DeviceMissing from exc
+            if exc.status_code == 400:
+                raise InvalidResponse(str(exc)) from exc
             raise ProviderUnavailable(str(exc)) from exc
         except (ProviderUnavailable, DeviceMissing, InvalidResponse):
             raise
@@ -244,6 +250,8 @@ class MobiVisorDeviceProvider:
         if status_code != 200:
             if status_code == 404:
                 raise DeviceMissing
+            if status_code == 400:
+                raise InvalidResponse("provider returned HTTP 400")
             raise ProviderUnavailable(f"provider returned HTTP {status_code}")
 
         try:
@@ -281,6 +289,8 @@ class MobiVisorDeviceProvider:
                 )
             except ValueError as exc:
                 raise InvalidResponse(str(exc)) from exc
+            if last_management_update.tzinfo is None:
+                raise InvalidResponse("updatedAt has no timezone offset")
 
         # updatedAt is the management API's last update time. Its meaning as a
         # device report time is not verified, so it is exposed separately and
