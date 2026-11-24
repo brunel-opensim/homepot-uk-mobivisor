@@ -4,7 +4,7 @@ import json
 import logging
 from datetime import UTC, datetime
 from html import escape
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, quote, unquote
 from wsgiref.simple_server import make_server
 
 import psycopg
@@ -113,7 +113,7 @@ def observe_site(lookup: DeviceProvider, config: Config, site_slug: str):
     return site_name, observations
 
 
-def render_site(site_name: str, observations: list[dict]) -> str:
+def render_site(site_name: str, observations: list[dict], site_slug: str = "") -> str:
     rows = []
     for observation in observations:
         terminal = escape(observation["terminal"])
@@ -128,9 +128,16 @@ def render_site(site_name: str, observations: list[dict]) -> str:
                 "mobivisor": "MobiVisor data",
             }.get(source, source)
         )
+        if site_slug:
+            terminal_link = (
+                f'<a href="/api/terminals/{quote(terminal)}'
+                f'?site={quote(site_slug)}">{terminal}</a>'
+            )
+        else:
+            terminal_link = f'<a href="/api/terminals/{quote(terminal)}">{terminal}</a>'
         rows.append(
             "<tr>"
-            f"<td>{terminal}</td><td>{os_value}</td><td>{version}</td>"
+            f"<td>{terminal_link}</td><td>{os_value}</td><td>{version}</td>"
             f"<td>{reported_at}</td>"
             f'<td><time datetime="{observed_at}">{observed_at}</time></td>'
             f"<td>{source_label}</td></tr>"
@@ -185,8 +192,11 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
         message = ""
         if method != "GET":
             status, message = "405 Method Not Allowed", "Use GET"
-        elif path == "/api/terminals":
+        elif path == "/api/terminals" or path.startswith("/api/terminals/"):
             site_slug = query.get("site", [config.site_slug])[0]
+            terminal_filter = None
+            if path.startswith("/api/terminals/"):
+                terminal_filter = unquote(path[len("/api/terminals/") :])
             try:
                 site_name, observations = observe_site(lookup, config, site_slug)
             except DeviceMissing:
@@ -200,6 +210,16 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
             except psycopg.Error:
                 logger.exception("Database unavailable")
                 status, message = "503 Service Unavailable", "Database unavailable"
+            else:
+                if terminal_filter is not None:
+                    observations = [
+                        item
+                        for item in observations
+                        if item["terminal"] == terminal_filter
+                    ]
+                    if not observations:
+                        status, message = "404 Not Found", "Terminal not found"
+                        observations = None
         elif path == "/":
             site_slug = config.site_slug
             try:
@@ -219,14 +239,21 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
             status, message = "404 Not Found", "Page not found"
 
         content_type = "text/plain; charset=utf-8"
-        if path == "/api/terminals":
+        if path == "/api/terminals" or path.startswith("/api/terminals/"):
             content_type = "application/json"
-            body = json.dumps(
-                observations if observations is not None else {"error": message}
-            )
+            if observations is not None and path.startswith("/api/terminals/"):
+                body = json.dumps(
+                    observations[0] if observations else {"error": "Terminal not found"}
+                )
+            else:
+                body = json.dumps(
+                    observations if observations is not None else {"error": message}
+                )
         elif observations is not None:
             content_type = "text/html; charset=utf-8"
-            body = render_site(site_name or config.site_slug, observations)
+            body = render_site(
+                site_name or config.site_slug, observations, config.site_slug
+            )
         else:
             body = message
         logger.info("%s %s -> %s", method, path, status)
