@@ -35,7 +35,7 @@ sh scripts/with-project-db.sh python -m homepot.mobivisor.app
 ```
 
 Open http://127.0.0.1:8000/ for the dashboard or
-http://127.0.0.1:8000/api/terminal for JSON. Each successful lookup records a
+http://127.0.0.1:8000/api/terminals for JSON. Each successful lookup records a
 synthetic observation. The prototype listens on loopback for local development
 and uses a stub provider without live credentials.
 
@@ -62,7 +62,6 @@ The prototype reads its settings from the environment. Copy the values from
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `HOMEPOT_SITE_SLUG` | `demo-restaurant` | Site slug seeded in `db/seed/demo.sql`. |
-| `HOMEPOT_PROVIDER_DEVICE_ID` | `demo-pos-1` | MobiVisor device ID seeded for that site. |
 | `HOMEPOT_HOST` | `127.0.0.1` | Loopback listener host. |
 | `HOMEPOT_PORT` | `8000` | Listener port. |
 | `HOMEPOT_LOG_DIR` | `logs` | Directory for the rotating log file. |
