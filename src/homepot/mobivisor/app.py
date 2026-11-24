@@ -113,6 +113,90 @@ def observe_site(lookup: DeviceProvider, config: Config, site_slug: str):
     return site_name, observations
 
 
+def observe_history(config: Config, site_slug: str, terminal_name: str):
+    with psycopg.connect("", connect_timeout=5) as conn:
+        row = conn.execute(
+            """
+            SELECT devices.id, devices.name, sites.name
+            FROM devices JOIN sites ON sites.id = devices.site_id
+            WHERE sites.slug = %s AND devices.name = %s
+            """,
+            (site_slug, terminal_name),
+        ).fetchone()
+        if row is None:
+            raise DeviceMissing
+        device_id, terminal, site_name = row
+        history = conn.execute(
+            """
+            SELECT observed_at, device_reported_at, source,
+                   operating_system, agent_version
+            FROM device_observations
+            WHERE device_id = %s
+            ORDER BY observed_at DESC, id DESC
+            LIMIT 20
+            """,
+            (device_id,),
+        ).fetchall()
+    return (
+        site_name,
+        terminal,
+        [
+            {
+                "observed_at": item[0].isoformat(),
+                "device_reported_at": (
+                    item[1].isoformat() if item[1] is not None else None
+                ),
+                "source": item[2],
+                "operating_system": item[3],
+                "agent_version": item[4],
+            }
+            for item in history
+        ],
+    )
+
+
+def render_terminal(site_name: str, terminal_name: str, history: list[dict]) -> str:
+    rows = []
+    for item in history:
+        os_value = escape(item["operating_system"] or "Unknown")
+        version = escape(item["agent_version"] or "Unknown")
+        reported_at = escape(item["device_reported_at"] or "Unknown")
+        observed_at = escape(item["observed_at"])
+        source = escape(item["source"])
+        rows.append(
+            "<tr>"
+            f'<td><time datetime="{observed_at}">{observed_at}</time></td>'
+            f"<td>{reported_at}</td><td>{os_value}</td><td>{version}</td>"
+            f"<td>{source}</td></tr>"
+        )
+    body = (
+        "".join(rows)
+        if rows
+        else ('<tr><td colspan="5">No observations yet.</td></tr>')
+    )
+    site = escape(site_name)
+    terminal = escape(terminal_name)
+    return f"""<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{terminal} history | HOMEPOT UK</title>
+<style>
+body {{ margin: 2rem auto; padding: 0 1rem; max-width: 60rem;
+        font: 1rem/1.5 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }}
+main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
+        border-radius: 12px; background: white; }}
+table {{ width: 100%; border-collapse: collapse; }}
+th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
+th {{ font-weight: 600; }}
+a {{ color: #2b697d; }}
+</style>
+<main><p><a href="/">Back to dashboard</a></p><h1>{terminal}</h1>
+<p>{site}</p>
+<table><thead><tr><th>Lookup time (UTC)</th><th>Last check-in</th>
+<th>Operating system</th><th>Agent version</th><th>Source</th></tr></thead>
+<tbody>{body}</tbody></table></main></html>"""
+
+
 def render_site(site_name: str, observations: list[dict], site_slug: str = "") -> str:
     rows = []
     for observation in observations:
@@ -128,13 +212,15 @@ def render_site(site_name: str, observations: list[dict], site_slug: str = "") -
                 "mobivisor": "MobiVisor data",
             }.get(source, source)
         )
+        detail_href = f"/terminals/{quote(terminal)}"
         if site_slug:
-            terminal_link = (
-                f'<a href="/api/terminals/{quote(terminal)}'
-                f'?site={quote(site_slug)}">{terminal}</a>'
-            )
+            json_href = f"/api/terminals/{quote(terminal)}?site={quote(site_slug)}"
         else:
-            terminal_link = f'<a href="/api/terminals/{quote(terminal)}">{terminal}</a>'
+            json_href = f"/api/terminals/{quote(terminal)}"
+        terminal_link = (
+            f'<a href="{detail_href}">{terminal}</a> '
+            f'<a href="{json_href}">(JSON)</a>'
+        )
         rows.append(
             "<tr>"
             f"<td>{terminal_link}</td><td>{os_value}</td><td>{version}</td>"
@@ -192,6 +278,20 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
         message = ""
         if method != "GET":
             status, message = "405 Method Not Allowed", "Use GET"
+        elif path.startswith("/api/terminals/") and path.endswith("/history"):
+            site_slug = query.get("site", [config.site_slug])[0]
+            terminal_name = unquote(path[len("/api/terminals/") : -len("/history")])
+            try:
+                site_name, _, history = observe_history(
+                    config, site_slug, terminal_name
+                )
+            except DeviceMissing:
+                status, message = "404 Not Found", "Terminal not found"
+            except psycopg.Error:
+                logger.exception("Database unavailable")
+                status, message = "503 Service Unavailable", "Database unavailable"
+            else:
+                observations = history
         elif path == "/api/terminals" or path.startswith("/api/terminals/"):
             site_slug = query.get("site", [config.site_slug])[0]
             terminal_filter = None
@@ -220,6 +320,22 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
                     if not observations:
                         status, message = "404 Not Found", "Terminal not found"
                         observations = None
+        elif path.startswith("/terminals/"):
+            terminal_name = unquote(path[len("/terminals/") :])
+            site_slug = config.site_slug
+            try:
+                site_name, terminal, history = observe_history(
+                    config, site_slug, terminal_name
+                )
+            except DeviceMissing:
+                status, message = "404 Not Found", "Terminal not found"
+            except psycopg.Error:
+                logger.exception("Database unavailable")
+                status, message = "503 Service Unavailable", "Database unavailable"
+            else:
+                observations = history
+                # stash terminal name for rendering
+                site_name = site_name
         elif path == "/":
             site_slug = config.site_slug
             try:
@@ -239,7 +355,12 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
             status, message = "404 Not Found", "Page not found"
 
         content_type = "text/plain; charset=utf-8"
-        if path == "/api/terminals" or path.startswith("/api/terminals/"):
+        if path.startswith("/api/terminals/") and path.endswith("/history"):
+            content_type = "application/json"
+            body = json.dumps(
+                observations if observations is not None else {"error": message}
+            )
+        elif path == "/api/terminals" or path.startswith("/api/terminals/"):
             content_type = "application/json"
             if observations is not None and path.startswith("/api/terminals/"):
                 body = json.dumps(
@@ -249,6 +370,14 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
                 body = json.dumps(
                     observations if observations is not None else {"error": message}
                 )
+        elif path.startswith("/terminals/"):
+            content_type = "text/html; charset=utf-8"
+            terminal_name = unquote(path[len("/terminals/") :])
+            body = render_terminal(
+                site_name or config.site_slug,
+                terminal_name,
+                observations if observations is not None else [],
+            )
         elif observations is not None:
             content_type = "text/html; charset=utf-8"
             body = render_site(
