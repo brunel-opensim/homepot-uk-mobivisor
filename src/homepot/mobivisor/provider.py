@@ -79,6 +79,95 @@ def map_inventory(payload: object, device_id: str) -> Inventory:
 Transport = Callable[[str, dict[str, str], float], tuple[int, bytes]]
 
 
+def list_mobivisor_devices(
+    base_url: str,
+    token: str,
+    *,
+    timeout: float = 10.0,
+    transport: Transport | None = None,
+) -> list[dict[str, object]]:
+    """List devices from the MobiVisor management API.
+
+    The response envelope is intentionally kept as a normalised list of
+    dictionaries. Pagination and filtering are not handled here; the caller
+    should treat this as a best-effort discovery helper.
+    """
+    if transport is None:
+        transport = _default_transport
+    url = f"{base_url.rstrip('/')}/devices"
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    try:
+        status_code, body = transport(url, headers, timeout)
+    except ProviderHTTPError as exc:
+        raise ProviderUnavailable(str(exc)) from exc
+    except (ProviderUnavailable, DeviceMissing, InvalidResponse):
+        raise
+    except Exception as exc:  # pragma: no cover - defensive
+        raise ProviderUnavailable(str(exc)) from exc
+
+    if status_code != 200:
+        raise ProviderUnavailable(f"provider returned HTTP {status_code}")
+
+    try:
+        payload = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise InvalidResponse(str(exc)) from exc
+
+    if not isinstance(payload, list):
+        raise InvalidResponse("device list is not an array")
+
+    summaries: list[dict[str, object]] = []
+    for item in payload:
+        if not isinstance(item, dict):
+            raise InvalidResponse
+        status = item.get("status")
+        if status is not None and not isinstance(status, dict):
+            raise InvalidResponse
+        status = status or {}
+        summaries.append(
+            {
+                "device_id": (
+                    item.get("_id") if isinstance(item.get("_id"), str) else None
+                ),
+                "name": (
+                    item.get("displayName")
+                    if isinstance(item.get("displayName"), str)
+                    else (
+                        item.get("userName")
+                        if isinstance(item.get("userName"), str)
+                        else None
+                    )
+                ),
+                "user": (
+                    item.get("userName")
+                    if isinstance(item.get("userName"), str)
+                    else None
+                ),
+                "environment": (
+                    item.get("environment")
+                    if isinstance(item.get("environment"), str)
+                    else None
+                ),
+                "model": (
+                    status.get("device_model")
+                    if isinstance(status.get("device_model"), str)
+                    else None
+                ),
+                "operating_system": (
+                    status.get("kernel_version")
+                    if isinstance(status.get("kernel_version"), str)
+                    else None
+                ),
+                "last_management_update": (
+                    item.get("updatedAt")
+                    if isinstance(item.get("updatedAt"), str)
+                    else None
+                ),
+            }
+        )
+    return summaries
+
+
 def _ssl_context() -> ssl.SSLContext | None:
     try:
         import certifi  # type: ignore[import-not-found]
