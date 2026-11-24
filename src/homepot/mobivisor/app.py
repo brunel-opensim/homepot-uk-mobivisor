@@ -195,6 +195,8 @@ table {{ width: 100%; border-collapse: collapse; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
 th {{ font-weight: 600; }}
 a {{ color: #2b697d; }}
+nav {{ margin-bottom: 1rem; }}
+nav a {{ margin-right: .75rem; }}
 </style>
 <nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
 <main><p><a href="/">Back to dashboard</a></p><h1>{terminal}</h1>
@@ -237,6 +239,8 @@ table {{ width: 100%; border-collapse: collapse; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
 th {{ font-weight: 600; }}
 a {{ color: #2b697d; }}
+nav {{ margin-bottom: 1rem; }}
+nav a {{ margin-right: .75rem; }}
 </style>
 <nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
 <main><p><a href="/">Back to dashboard</a></p><h1>Device discovery</h1>
@@ -297,6 +301,8 @@ main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
 table {{ width: 100%; border-collapse: collapse; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
 th {{ font-weight: 600; }}
+nav {{ margin-bottom: 1rem; }}
+nav a {{ margin-right: .75rem; }}
 </style>
 <nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
 <main><h1>{site}</h1>
