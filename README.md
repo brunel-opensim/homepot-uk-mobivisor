@@ -35,9 +35,10 @@ sh scripts/with-project-db.sh python -m homepot.mobivisor.app
 ```
 
 Open http://127.0.0.1:8000/ for the dashboard or
-http://127.0.0.1:8000/api/terminals for JSON. Each successful lookup records a
-synthetic observation. The prototype listens on loopback for local development
-and uses a stub provider without live credentials.
+http://127.0.0.1:8000/api/terminals for JSON. Terminal names in the dashboard
+link to their individual JSON view at `/api/terminals/{terminal}`. Each
+successful lookup records a synthetic observation. The prototype listens on
+loopback for local development and uses a stub provider without live credentials.
 
 ## Run the tests
 

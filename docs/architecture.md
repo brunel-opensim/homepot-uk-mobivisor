@@ -24,7 +24,7 @@ sequenceDiagram
 
 | Component | Current responsibility |
 | --- | --- |
-| UK operator dashboard | Show one terminal's site, OS and agent information with source and timestamps. |
+| UK operator dashboard | Show all terminals for a site in a compact table, with terminal names linking to their JSON view. |
 | UK Integration API | Resolve the mapped device ID, call the provider adapter and record the observation. |
 | PostgreSQL | Store site/device mappings and observation history. |
 | MobiVisor | Provide enrolled Windows terminal inventory through its management API. |
