@@ -184,7 +184,6 @@ def render_terminal(site_name: str, terminal_name: str, history: list[dict]) -> 
         if rows
         else ('<tr><td colspan="5">No observations yet.</td></tr>')
     )
-    site = escape(site_name)
     terminal = escape(terminal_name)
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8">
@@ -213,8 +212,7 @@ nav {{ margin-bottom: 1rem; }}
 nav a {{ margin-right: .75rem; }}
 </style>
 <main><nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
-<h1>{terminal}</h1>
-<p>{site}</p>
+<p>Device {terminal} information.</p>
 <table><thead><tr><th>Lookup time (UTC)</th><th>Last check-in</th>
 <th>Operating system</th><th>Agent version</th><th>Source</th></tr></thead>
 <tbody>{body}</tbody></table></main></html>"""
