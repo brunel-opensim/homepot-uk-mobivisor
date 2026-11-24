@@ -205,8 +205,6 @@ td:last-child {{ white-space: nowrap; width: 1%; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
 tbody tr:hover {{ background: #f8fafc; }}
 th {{ font-weight: 600; background: #e2e8f0; }}
-a {{ color: #2b697d; text-decoration: none; }}
-a:hover {{ text-decoration: underline; }}
 button {{ background: #2b697d; color: white; border: 0; border-radius: 6px;
           padding: .35rem .7rem; cursor: pointer; font: inherit;
           white-space: nowrap; min-width: 5rem; }}
@@ -273,8 +271,6 @@ td:last-child {{ white-space: nowrap; width: 1%; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
 tbody tr:hover {{ background: #f8fafc; }}
 th {{ font-weight: 600; background: #e2e8f0; }}
-a {{ color: #2b697d; text-decoration: none; }}
-a:hover {{ text-decoration: underline; }}
 nav {{ margin-bottom: 1rem; }}
 nav a {{ margin-right: .75rem; }}
 </style>
