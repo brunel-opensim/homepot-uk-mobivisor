@@ -11,17 +11,19 @@ import psycopg
 
 from homepot.mobivisor.app import create_app
 from homepot.mobivisor.config import Config
-from homepot.mobivisor.provider import Inventory
+from homepot.mobivisor.provider import DeviceMissing, Inventory
 
 SITE_SLUG = "routes-test-restaurant"
 SITE_NAME = "Routes Test Restaurant"
 DEVICE_ID_1 = "routes-dev-1"
 DEVICE_ID_2 = "routes-dev-2"
 DEVICE_ID_3 = "routes-dev-3"
+DEVICE_ID_4 = "routes-dev-4"
 TERMINAL_1 = "Route Terminal 1"
 TERMINAL_2 = "Route Terminal 2"
 TERMINAL_3 = "Route Terminal 3"
-ALL_DEVICE_IDS = (DEVICE_ID_1, DEVICE_ID_2, DEVICE_ID_3)
+TERMINAL_4 = "Café Terminal"
+ALL_DEVICE_IDS = (DEVICE_ID_1, DEVICE_ID_2, DEVICE_ID_3, DEVICE_ID_4)
 
 CONFIG = Config(site_slug=SITE_SLUG, log_dir=Path("logs"))
 LIVE_CONFIG = Config(
@@ -32,7 +34,7 @@ LIVE_CONFIG = Config(
 )
 
 
-def request(app, path, method="GET", body=b""):
+def request(app, path, method="GET", body=b"", environ_overrides=None):
     if "?" in path:
         path, query = path.split("?", 1)
     else:
@@ -46,6 +48,8 @@ def request(app, path, method="GET", body=b""):
         CONTENT_LENGTH=str(len(body)),
         **{"wsgi.input": BytesIO(body)},
     )
+    if environ_overrides:
+        environ.update(environ_overrides)
     result: dict[str, object] = {}
 
     def start_response(status, headers):
@@ -176,6 +180,16 @@ class RouteTest(unittest.TestCase):
             raise AssertionError(f"device not found: {device_id}")
         return row[0]
 
+    def observation_count(self, db_id):
+        with psycopg.connect("") as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM device_observations WHERE device_id = %s",
+                (db_id,),
+            ).fetchone()
+        if row is None:
+            raise AssertionError(f"no count for device id: {db_id}")
+        return row[0]
+
     def test_dashboard_filters_monitored_devices_and_has_navigation(self):
         app = create_app(lookup, config=CONFIG)
         status, body, _ = request(app, "/")
@@ -188,6 +202,7 @@ class RouteTest(unittest.TestCase):
         self.assertIn("Last management update", body)
         self.assertIn("2026-01-02T00:00:00+00:00", body)
         self.assertIn("(JSON)", body)
+        self.assertIn(f'href="/terminals/{quote(TERMINAL_1)}"', body)
 
         status, body, _ = request(app, "/api/terminals")
         self.assertEqual(status, "200 OK")
@@ -268,23 +283,21 @@ class RouteTest(unittest.TestCase):
         app = create_app(lookup, config=CONFIG)
         self.assertEqual(request(app, "/")[0], "200 OK")
         self.assertEqual(request(app, "/")[0], "200 OK")
-        encoded = quote(TERMINAL_1)
-
-        status, body, _ = request(app, f"/terminals/{encoded}")
+        status, body, _ = request(app, f"/terminals/{TERMINAL_1}")
         self.assertEqual(status, "200 OK")
         self.assertIn(f"Device {TERMINAL_1} information.", body)
         self.assertIn("Lookup time (UTC)", body)
         self.assertIn("routes-agent-1", body)
         self.assertNotIn("Routes Test Restaurant", body)
 
-        status, body, _ = request(app, f"/api/terminals/{encoded}?site={SITE_SLUG}")
+        status, body, _ = request(app, f"/api/terminals/{TERMINAL_1}?site={SITE_SLUG}")
         self.assertEqual(status, "200 OK")
         data = json.loads(body)
         self.assertEqual(data["terminal"], TERMINAL_1)
         self.assertEqual(data["last_management_update"], "2026-01-02T00:00:00+00:00")
 
         status, body, _ = request(
-            app, f"/api/terminals/{encoded}/history?site={SITE_SLUG}"
+            app, f"/api/terminals/{TERMINAL_1}/history?site={SITE_SLUG}"
         )
         self.assertEqual(status, "200 OK")
         history = json.loads(body)
@@ -293,7 +306,7 @@ class RouteTest(unittest.TestCase):
         self.assertIn("observed_at", history[0])
 
         status, body, _ = request(
-            app, f"/api/terminals/{quote('Unknown Terminal')}?site={SITE_SLUG}"
+            app, f"/api/terminals/Unknown Terminal?site={SITE_SLUG}"
         )
         self.assertEqual(status, "404 Not Found")
         self.assertEqual(json.loads(body)["error"], "Terminal not found")
@@ -317,7 +330,7 @@ class RouteTest(unittest.TestCase):
 
         status, body, _ = request(
             app,
-            f"/api/terminals/{quote(TERMINAL_1)}/history?site={SITE_SLUG}",
+            f"/api/terminals/{TERMINAL_1}/history?site={SITE_SLUG}",
         )
         self.assertEqual(status, "200 OK")
         self.assertEqual(len(json.loads(body)), 20)
@@ -327,6 +340,88 @@ class RouteTest(unittest.TestCase):
         status, body, _ = request(app, "/api/discover")
         self.assertEqual(status, "503 Service Unavailable")
         self.assertEqual(json.loads(body)["error"], "Live adapter not configured")
+
+    def test_malformed_post_bodies_return_bad_request(self):
+        app = create_app(lookup, config=CONFIG)
+        cases = (
+            ("/devices", b"", {"CONTENT_LENGTH": "not-a-number"}),
+            ("/devices", b"", {"CONTENT_LENGTH": "-1"}),
+            ("/devices", b"\xff\xfe", None),
+            ("/devices/remove", b"db_id=not-an-int", None),
+            ("/devices/remove", b"\xff\xfe", None),
+        )
+        for path, body, overrides in cases:
+            with self.subTest(path=path, body=body, overrides=overrides):
+                status, _, _ = request(
+                    app,
+                    path,
+                    method="POST",
+                    body=body,
+                    environ_overrides=overrides,
+                )
+                self.assertEqual(status, "400 Bad Request")
+
+    def test_one_missing_device_does_not_fail_the_whole_site(self):
+        def partial_lookup(device_id: str) -> Inventory:
+            if device_id == DEVICE_ID_1:
+                raise DeviceMissing
+            return lookup(device_id)
+
+        app = create_app(partial_lookup, config=CONFIG)
+        status, body, _ = request(app, "/")
+        self.assertEqual(status, "200 OK")
+        self.assertNotIn(TERMINAL_1, body)
+        self.assertIn(TERMINAL_2, body)
+
+        status, body, _ = request(app, "/api/terminals")
+        self.assertEqual(status, "200 OK")
+        self.assertEqual([item["terminal"] for item in json.loads(body)], [TERMINAL_2])
+
+        status, body, _ = request(app, f"/api/terminals/{TERMINAL_1}?site={SITE_SLUG}")
+        self.assertEqual(status, "404 Not Found")
+        self.assertEqual(json.loads(body)["error"], "Terminal not found")
+
+    def test_single_terminal_json_only_looks_up_and_records_that_terminal(self):
+        called = []
+
+        def recording_lookup(device_id: str) -> Inventory:
+            called.append(device_id)
+            return lookup(device_id)
+
+        device_id = self.device_db_id(DEVICE_ID_1)
+        before = self.observation_count(device_id)
+
+        app = create_app(recording_lookup, config=CONFIG)
+        status, body, _ = request(app, f"/api/terminals/{TERMINAL_1}?site={SITE_SLUG}")
+        self.assertEqual(status, "200 OK")
+        self.assertEqual(json.loads(body)["terminal"], TERMINAL_1)
+        self.assertEqual(called, [DEVICE_ID_1])
+
+        self.assertEqual(self.observation_count(device_id), before + 1)
+
+    def test_non_ascii_terminal_names_work_in_links_and_routes(self):
+        with psycopg.connect("") as conn:
+            conn.execute(
+                """
+                INSERT INTO devices
+                    (site_id, mobivisor_device_id, name, monitored)
+                SELECT id, %s, %s, true FROM sites WHERE slug = %s
+                """,
+                (DEVICE_ID_4, TERMINAL_4, SITE_SLUG),
+            )
+
+        app = create_app(lookup, config=CONFIG)
+        status, body, _ = request(app, "/")
+        self.assertEqual(status, "200 OK")
+        self.assertIn(f'href="/terminals/{quote(TERMINAL_4, safe="")}"', body)
+
+        status, body, _ = request(app, f"/terminals/{TERMINAL_4}")
+        self.assertEqual(status, "200 OK")
+        self.assertIn(f"Device {TERMINAL_4} information.", body)
+
+        status, body, _ = request(app, f"/api/terminals/{TERMINAL_4}?site={SITE_SLUG}")
+        self.assertEqual(status, "200 OK")
+        self.assertEqual(json.loads(body)["terminal"], TERMINAL_4)
 
 
 if __name__ == "__main__":

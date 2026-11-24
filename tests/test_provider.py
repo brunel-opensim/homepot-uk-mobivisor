@@ -8,6 +8,7 @@ from homepot.mobivisor.provider import (
     MobiVisorDeviceProvider,
     ProviderHTTPError,
     ProviderUnavailable,
+    list_mobivisor_devices,
     map_inventory,
 )
 
@@ -71,6 +72,16 @@ class MobiVisorProviderTest(unittest.TestCase):
             "https://example.test", "secret", transport=transport
         )
         with self.assertRaises(DeviceMissing):
+            provider("demo-pos-1")
+
+    def test_http_400_status_maps_to_invalid_response(self):
+        def transport(url, headers, timeout):
+            raise ProviderHTTPError(400)
+
+        provider = MobiVisorDeviceProvider(
+            "https://example.test", "secret", transport=transport
+        )
+        with self.assertRaises(InvalidResponse):
             provider("demo-pos-1")
 
     def test_unavailable_provider(self):
@@ -158,6 +169,28 @@ class MobiVisorProviderTest(unittest.TestCase):
         inventory = provider("demo-pos-1")
         self.assertIsNone(inventory.operating_system)
         self.assertIsNone(inventory.agent_version)
+
+    def test_naive_updated_at_maps_to_invalid_response(self):
+        payload = self._payload(updatedAt="2026-01-01T00:00:00")
+
+        def transport(url, headers, timeout):
+            return 200, json.dumps(payload).encode()
+
+        provider = MobiVisorDeviceProvider(
+            "https://example.test", "secret", transport=transport
+        )
+        with self.assertRaises(InvalidResponse):
+            provider("demo-pos-1")
+
+    def test_discovery_http_400_maps_to_invalid_response(self):
+        def transport(url, headers, timeout):
+            self.assertEqual(url, "https://example.test/devices")
+            raise ProviderHTTPError(400)
+
+        with self.assertRaises(InvalidResponse):
+            list_mobivisor_devices(
+                "https://example.test", "secret", transport=transport
+            )
 
 
 class ProviderMappingTest(unittest.TestCase):
