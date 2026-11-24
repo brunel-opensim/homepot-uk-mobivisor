@@ -354,9 +354,12 @@ def add_device(site_slug: str, device_id: str, name: str):
             raise DeviceMissing
         conn.execute(
             """
-            INSERT INTO devices (site_id, mobivisor_device_id, name)
-            VALUES (%s, %s, %s)
-            ON CONFLICT (mobivisor_device_id) DO NOTHING
+            INSERT INTO devices (site_id, mobivisor_device_id, name, monitored)
+            VALUES (%s, %s, %s, true)
+            ON CONFLICT (mobivisor_device_id) DO UPDATE SET
+                site_id = EXCLUDED.site_id,
+                name = EXCLUDED.name,
+                monitored = true
             """,
             (site[0], device_id, name),
         )
