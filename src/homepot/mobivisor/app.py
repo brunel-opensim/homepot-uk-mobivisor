@@ -206,25 +206,42 @@ nav a {{ margin-right: .75rem; }}
 <tbody>{body}</tbody></table></main></html>"""
 
 
-def render_discovery(devices: list[dict]) -> str:
+def render_discovery(devices: list[dict], sites: list[tuple]) -> str:
+    site_options = "".join(
+        f'<option value="{escape(slug)}">{escape(name)}</option>'
+        for slug, name in sites
+    )
     rows = []
     for device in devices:
         device_id = escape(str(device.get("device_id") or "Unknown"))
+        raw_device_id = str(device.get("device_id") or "")
         name = escape(str(device.get("name") or "Unknown"))
+        raw_name = str(device.get("name") or raw_device_id)
         user = escape(str(device.get("user") or "Unknown"))
         environment = escape(str(device.get("environment") or "Unknown"))
         model = escape(str(device.get("model") or "Unknown"))
         os_value = escape(str(device.get("operating_system") or "Unknown"))
         updated = escape(str(device.get("last_management_update") or "Unknown"))
         mapped = "Yes" if device.get("mapped") else "No"
+        if device.get("mapped"):
+            action = "Mapped"
+        else:
+            action = (
+                f'<form method="post" action="/devices" style="display:inline">'
+                f'<input type="hidden" name="device_id" '
+                f'value="{escape(raw_device_id)}">'
+                f'<input type="hidden" name="name" value="{escape(raw_name)}">'
+                f'<select name="site">{site_options}</select>'
+                f'<button type="submit">Add</button></form>'
+            )
         rows.append(
             "<tr>"
             f"<td>{device_id}</td><td>{name}</td><td>{user}</td>"
             f"<td>{environment}</td><td>{model}</td><td>{os_value}</td>"
-            f"<td>{updated}</td><td>{mapped}</td></tr>"
+            f"<td>{updated}</td><td>{mapped}</td><td>{action}</td></tr>"
         )
     body = (
-        "".join(rows) if rows else ('<tr><td colspan="8">No devices found.</td></tr>')
+        "".join(rows) if rows else ('<tr><td colspan="9">No devices found.</td></tr>')
     )
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8">
@@ -248,7 +265,7 @@ nav a {{ margin-right: .75rem; }}
 the local database.</p>
 <table><thead><tr><th>Device ID</th><th>Name</th><th>User</th><th>Environment</th>
 <th>Model</th><th>OS</th><th>Last management update</th>
-<th>Mapped locally</th></tr></thead>
+<th>Mapped locally</th><th>Action</th></tr></thead>
 <tbody>{body}</tbody></table></main></html>"""
 
 
@@ -312,6 +329,28 @@ nav a {{ margin-right: .75rem; }}
 <tbody>{body}</tbody></table></main></html>"""
 
 
+def list_sites():
+    with psycopg.connect("", connect_timeout=5) as conn:
+        return conn.execute("SELECT slug, name FROM sites ORDER BY name").fetchall()
+
+
+def add_device(site_slug: str, device_id: str, name: str):
+    with psycopg.connect("", connect_timeout=5) as conn:
+        site = conn.execute(
+            "SELECT id FROM sites WHERE slug = %s", (site_slug,)
+        ).fetchone()
+        if site is None:
+            raise DeviceMissing
+        conn.execute(
+            """
+            INSERT INTO devices (site_id, mobivisor_device_id, name)
+            VALUES (%s, %s, %s)
+            ON CONFLICT (mobivisor_device_id) DO NOTHING
+            """,
+            (site[0], device_id, name),
+        )
+
+
 def discover_devices(config: Config):
     if not (config.mobivisor_base_url and config.mobivisor_token):
         return None
@@ -357,7 +396,24 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
         site_name = None
         observations = None
         message = ""
-        if method != "GET":
+        if path == "/devices" and method == "POST":
+            length = int(environ.get("CONTENT_LENGTH") or 0)
+            raw_body = environ["wsgi.input"].read(length).decode("utf-8")
+            form = parse_qs(raw_body)
+            site_slug = form.get("site", [config.site_slug])[0]
+            device_id = form.get("device_id", [""])[0]
+            name = form.get("name", [device_id])[0]
+            try:
+                add_device(site_slug, device_id, name)
+            except DeviceMissing:
+                status, message = "404 Not Found", "Site not found"
+            except psycopg.Error:
+                logger.exception("Database unavailable")
+                status, message = "503 Service Unavailable", "Database unavailable"
+            else:
+                start_response("303 See Other", [("Location", "/discover")])
+                return [b""]
+        elif method != "GET":
             status, message = "405 Method Not Allowed", "Use GET"
         elif path.startswith("/api/terminals/") and path.endswith("/history"):
             site_slug = query.get("site", [config.site_slug])[0]
@@ -498,7 +554,9 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
                 )
         elif path == "/discover":
             content_type = "text/html; charset=utf-8"
-            body = render_discovery(observations if observations is not None else [])
+            body = render_discovery(
+                observations if observations is not None else [], list_sites()
+            )
         elif path.startswith("/terminals/"):
             content_type = "text/html; charset=utf-8"
             terminal_name = unquote(path[len("/terminals/") :])
