@@ -279,7 +279,6 @@ nav {{ margin-bottom: 1rem; }}
 nav a {{ margin-right: .75rem; }}
 </style>
 <main><nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
-<h1>Device discovery</h1>
 <p>Devices reported by MobiVisor. Mapped devices already exist in
 the local database.</p>
 <table><thead><tr><th>Device ID</th><th>Name</th><th>User</th><th>Environment</th>
