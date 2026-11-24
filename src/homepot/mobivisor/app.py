@@ -103,6 +103,11 @@ def observe_site(lookup: DeviceProvider, config: Config, site_slug: str):
                         if inventory.device_reported_at is not None
                         else None
                     ),
+                    "last_management_update": (
+                        inventory.last_management_update.isoformat()
+                        if inventory.last_management_update is not None
+                        else None
+                    ),
                 }
             )
 
@@ -221,15 +226,17 @@ def render_site(site_name: str, observations: list[dict], site_slug: str = "") -
             f'<a href="{detail_href}">{terminal}</a> '
             f'<a href="{json_href}">(JSON)</a>'
         )
+        management_update = escape(observation["last_management_update"] or "Unknown")
         rows.append(
             "<tr>"
             f"<td>{terminal_link}</td><td>{os_value}</td><td>{version}</td>"
             f"<td>{reported_at}</td>"
+            f"<td>{management_update}</td>"
             f'<td><time datetime="{observed_at}">{observed_at}</time></td>'
             f"<td>{source_label}</td></tr>"
         )
     body = (
-        "".join(rows) if rows else ('<tr><td colspan="6">No terminals found.</td></tr>')
+        "".join(rows) if rows else ('<tr><td colspan="7">No terminals found.</td></tr>')
     )
     site = escape(site_name)
     return f"""<!doctype html>
@@ -247,7 +254,8 @@ th {{ font-weight: 600; }}
 </style>
 <main><h1>{site}</h1>
 <table><thead><tr><th>Terminal</th><th>Operating system</th><th>Agent version</th>
-<th>Last check-in</th><th>Lookup time (UTC)</th><th>Source</th></tr></thead>
+<th>Last check-in</th><th>Last management update</th><th>Lookup time (UTC)</th>
+<th>Source</th></tr></thead>
 <tbody>{body}</tbody></table></main></html>"""
 
 

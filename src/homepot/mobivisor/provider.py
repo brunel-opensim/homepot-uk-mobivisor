@@ -39,6 +39,7 @@ class Inventory:
     agent_version: str | None
     source: str
     device_reported_at: datetime | None = None
+    last_management_update: datetime | None = None
 
 
 class DeviceProvider(Protocol):
@@ -180,10 +181,24 @@ class MobiVisorDeviceProvider:
             operating_system = os_value
             agent_version = version_value
 
-        # The management API timestamp's meaning is not yet verified, so it is
-        # intentionally not mapped to device_reported_at.
+        last_management_update = None
+        raw_updated_at = payload.get("updatedAt")
+        if raw_updated_at is not None:
+            if not isinstance(raw_updated_at, str):
+                raise InvalidResponse
+            try:
+                last_management_update = datetime.fromisoformat(
+                    raw_updated_at.replace("Z", "+00:00")
+                )
+            except ValueError as exc:
+                raise InvalidResponse(str(exc)) from exc
+
+        # updatedAt is the management API's last update time. Its meaning as a
+        # device report time is not verified, so it is exposed separately and
+        # is not mapped to device_reported_at.
         return Inventory(
             operating_system=operating_system,
             agent_version=agent_version,
             source="mobivisor",
+            last_management_update=last_management_update,
         )
