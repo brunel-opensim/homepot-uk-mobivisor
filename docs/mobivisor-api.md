@@ -41,6 +41,13 @@ flowchart TB
     style MDM fill:#2e6754,stroke:#2e6754,color:#ffffff
 ```
 
+## JSON endpoints
+
+- `GET /api/terminals` returns the normalized inventory for every terminal in the
+  configured (or `?site=<slug>`) site.
+- `GET /api/terminals/{terminal}` returns the normalized inventory for one
+  terminal. Terminal names in the dashboard link to this endpoint.
+
 ## How a device lookup works
 
 1. The Windows agent enrols with MobiVisor and reports inventory and status
