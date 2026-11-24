@@ -580,22 +580,30 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
         if path == "/api/discover":
             content_type = "application/json"
             body = json.dumps(
-                observations if observations is not None else {"error": message}
+                observations if observations is not None else {"error": message},
+                indent=2,
             )
         elif path.startswith("/api/terminals/") and path.endswith("/history"):
             content_type = "application/json"
             body = json.dumps(
-                observations if observations is not None else {"error": message}
+                observations if observations is not None else {"error": message},
+                indent=2,
             )
         elif path == "/api/terminals" or path.startswith("/api/terminals/"):
             content_type = "application/json"
             if observations is not None and path.startswith("/api/terminals/"):
                 body = json.dumps(
-                    observations[0] if observations else {"error": "Terminal not found"}
+                    (
+                        observations[0]
+                        if observations
+                        else {"error": "Terminal not found"}
+                    ),
+                    indent=2,
                 )
             else:
                 body = json.dumps(
-                    observations if observations is not None else {"error": message}
+                    observations if observations is not None else {"error": message},
+                    indent=2,
                 )
         elif path == "/discover":
             content_type = "text/html; charset=utf-8"
