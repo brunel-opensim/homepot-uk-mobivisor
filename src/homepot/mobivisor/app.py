@@ -1,9 +1,10 @@
-"""Local dashboard and API for one configured demo terminal."""
+"""Local dashboard and API for one configured site's terminals."""
 
 import json
 import logging
 from datetime import UTC, datetime
 from html import escape
+from urllib.parse import parse_qs, quote, unquote
 from wsgiref.simple_server import make_server
 
 import psycopg
@@ -23,105 +24,145 @@ from .provider import (
 logger = logging.getLogger("homepot.mobivisor.app")
 
 
-def observe_terminal(lookup: DeviceProvider, config: Config):
-    logger.debug(
-        "Resolving terminal site=%s device=%s",
-        config.site_slug,
-        config.provider_device_id,
-    )
+def observe_site(lookup: DeviceProvider, config: Config, site_slug: str):
+    logger.debug("Resolving site=%s", site_slug)
     with psycopg.connect("", connect_timeout=5) as conn:
-        terminal = conn.execute(
-            """
-            SELECT devices.id, devices.name, sites.name, devices.mobivisor_device_id
-            FROM devices JOIN sites ON sites.id = devices.site_id
-            WHERE sites.slug = %s AND devices.mobivisor_device_id = %s
-            """,
-            (config.site_slug, config.provider_device_id),
+        site = conn.execute(
+            "SELECT id, name FROM sites WHERE slug = %s", (site_slug,)
         ).fetchone()
-        if terminal is None:
-            logger.warning(
-                "Terminal not found site=%s device=%s",
-                config.site_slug,
-                config.provider_device_id,
-            )
+        if site is None:
+            logger.warning("Site not found slug=%s", site_slug)
             raise DeviceMissing
-        device_id, terminal_name, site_name, provider_id = terminal
-        inventory = lookup(provider_id)
-        fetched_at = datetime.now(UTC)
-        conn.execute(
+        site_id, site_name = site
+        devices = conn.execute(
             """
-            INSERT INTO device_observations
-                (device_id, source, observed_at, device_reported_at,
-                 operating_system, agent_version)
-            VALUES (%s, %s, %s, %s, %s, %s)
+            SELECT id, name, mobivisor_device_id
+            FROM devices WHERE site_id = %s ORDER BY id
             """,
-            (
-                device_id,
+            (site_id,),
+        ).fetchall()
+
+        observations = []
+        saw_invalid = False
+        for device_id, terminal_name, provider_id in devices:
+            try:
+                inventory = lookup(provider_id)
+            except DeviceMissing:
+                raise
+            except InvalidResponse as exc:
+                saw_invalid = True
+                logger.warning(
+                    "Terminal lookup failed terminal=%s site=%s: %s",
+                    terminal_name,
+                    site_name,
+                    exc,
+                )
+                continue
+            except ProviderUnavailable as exc:
+                logger.warning(
+                    "Terminal lookup failed terminal=%s site=%s: %s",
+                    terminal_name,
+                    site_name,
+                    exc,
+                )
+                continue
+            fetched_at = datetime.now(UTC)
+            conn.execute(
+                """
+                INSERT INTO device_observations
+                    (device_id, source, observed_at, device_reported_at,
+                     operating_system, agent_version)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    device_id,
+                    inventory.source,
+                    fetched_at,
+                    inventory.device_reported_at,
+                    inventory.operating_system,
+                    inventory.agent_version,
+                ),
+            )
+            logger.info(
+                "Observation recorded terminal=%s site=%s source=%s observed_at=%s",
+                terminal_name,
+                site_name,
                 inventory.source,
-                fetched_at,
-                inventory.device_reported_at,
-                inventory.operating_system,
-                inventory.agent_version,
-            ),
+                fetched_at.isoformat(),
+            )
+            observations.append(
+                {
+                    "terminal": terminal_name,
+                    "site": site_name,
+                    "operating_system": inventory.operating_system,
+                    "agent_version": inventory.agent_version,
+                    "source": inventory.source,
+                    "observed_at": fetched_at.isoformat(),
+                    "device_reported_at": (
+                        inventory.device_reported_at.isoformat()
+                        if inventory.device_reported_at is not None
+                        else None
+                    ),
+                }
+            )
+
+        if devices and not observations:
+            if saw_invalid:
+                raise InvalidResponse
+            raise ProviderUnavailable
+    return site_name, observations
+
+
+def render_site(site_name: str, observations: list[dict], site_slug: str = "") -> str:
+    rows = []
+    for observation in observations:
+        terminal = escape(observation["terminal"])
+        os_value = escape(observation["operating_system"] or "Unknown")
+        version = escape(observation["agent_version"] or "Unknown")
+        reported_at = escape(observation["device_reported_at"] or "Unknown")
+        observed_at = escape(observation["observed_at"])
+        source = observation["source"]
+        source_label = escape(
+            {
+                "mobivisor_stub": "Synthetic MobiVisor data",
+                "mobivisor": "MobiVisor data",
+            }.get(source, source)
         )
-    logger.info(
-        "Observation recorded terminal=%s site=%s source=%s observed_at=%s "
-        "device_reported_at=%s",
-        terminal_name,
-        site_name,
-        inventory.source,
-        fetched_at.isoformat(),
-        (
-            inventory.device_reported_at.isoformat()
-            if inventory.device_reported_at is not None
-            else "unknown"
-        ),
+        if site_slug:
+            terminal_link = (
+                f'<a href="/api/terminals/{quote(terminal)}'
+                f'?site={quote(site_slug)}">{terminal}</a>'
+            )
+        else:
+            terminal_link = f'<a href="/api/terminals/{quote(terminal)}">{terminal}</a>'
+        rows.append(
+            "<tr>"
+            f"<td>{terminal_link}</td><td>{os_value}</td><td>{version}</td>"
+            f"<td>{reported_at}</td>"
+            f'<td><time datetime="{observed_at}">{observed_at}</time></td>'
+            f"<td>{source_label}</td></tr>"
+        )
+    body = (
+        "".join(rows) if rows else ('<tr><td colspan="6">No terminals found.</td></tr>')
     )
-    return {
-        "terminal": terminal_name,
-        "site": site_name,
-        "operating_system": inventory.operating_system,
-        "agent_version": inventory.agent_version,
-        "source": inventory.source,
-        "observed_at": fetched_at.isoformat(),
-        "device_reported_at": (
-            inventory.device_reported_at.isoformat()
-            if inventory.device_reported_at is not None
-            else None
-        ),
-    }
-
-
-def render_dashboard(observation):
-    terminal = escape(observation["terminal"])
-    site = escape(observation["site"])
-    os = escape(observation["operating_system"] or "Unknown")
-    version = escape(observation["agent_version"] or "Unknown")
-    fetched_at = escape(observation["observed_at"])
-    reported_at = escape(observation["device_reported_at"] or "Unknown")
-    source = observation["source"]
-    source_labels = {
-        "mobivisor_stub": "Synthetic MobiVisor data",
-        "mobivisor": "MobiVisor data",
-    }
-    source_label = escape(source_labels.get(source, source))
+    site = escape(site_name)
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{terminal} | HOMEPOT UK</title>
+<title>{site} | HOMEPOT UK</title>
 <style>
-body {{ margin: 3rem auto; padding: 0 1rem; max-width: 38rem;
-        font: 1rem/1.6 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }}
-main {{ padding: 1.5rem; border: 1px solid #cbd5e1; border-radius: 12px;
-        background: white; }}
-dt {{ font-weight: 600; }} dd {{ margin: 0 0 .8rem; }}
+body {{ margin: 2rem auto; padding: 0 1rem; max-width: 60rem;
+        font: 1rem/1.5 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }}
+main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
+        border-radius: 12px; background: white; }}
+table {{ width: 100%; border-collapse: collapse; }}
+th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
+th {{ font-weight: 600; }}
 </style>
-<main><p>{site}</p><h1>{terminal}</h1>
-<dl><dt>Operating system</dt><dd>{os}</dd>
-<dt>Agent version</dt><dd>{version}</dd>
-<dt>Last check-in</dt><dd>{reported_at}</dd>
-<dt>Lookup time (UTC)</dt><dd><time datetime="{fetched_at}">{fetched_at}</time></dd>
-<dt>Source</dt><dd>{source_label}</dd></dl></main></html>"""
+<main><h1>{site}</h1>
+<table><thead><tr><th>Terminal</th><th>Operating system</th><th>Agent version</th>
+<th>Last check-in</th><th>Lookup time (UTC)</th><th>Source</th></tr></thead>
+<tbody>{body}</tbody></table></main></html>"""
 
 
 def create_app(lookup: DeviceProvider | None = None, config: Config | None = None):
@@ -137,52 +178,82 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
         else:
 
             def demo_lookup(device_id: str) -> Inventory:
-                return lookup_demo_device(
-                    device_id, expected_device_id=config.provider_device_id
-                )
+                return lookup_demo_device(device_id)
 
             lookup = demo_lookup
 
     def application(environ, start_response):
         path = environ["PATH_INFO"]
         method = environ["REQUEST_METHOD"]
+        query = parse_qs(environ.get("QUERY_STRING", ""))
         status = "200 OK"
-        observation = None
-        if path not in ("/", "/api/terminal"):
-            status, message = "404 Not Found", "Page not found"
-        elif method != "GET":
+        site_name = None
+        observations = None
+        message = ""
+        if method != "GET":
             status, message = "405 Method Not Allowed", "Use GET"
-        else:
+        elif path == "/api/terminals" or path.startswith("/api/terminals/"):
+            site_slug = query.get("site", [config.site_slug])[0]
+            terminal_filter = None
+            if path.startswith("/api/terminals/"):
+                terminal_filter = unquote(path[len("/api/terminals/") :])
             try:
-                observation = observe_terminal(lookup, config)
+                site_name, observations = observe_site(lookup, config, site_slug)
             except DeviceMissing:
-                status, message = "404 Not Found", "Terminal not found"
+                status, message = "404 Not Found", "Site not found"
             except InvalidResponse:
-                logger.warning(
-                    "Invalid provider response site=%s device=%s",
-                    config.site_slug,
-                    config.provider_device_id,
-                )
+                logger.warning("Invalid provider response site=%s", site_slug)
                 status, message = "502 Bad Gateway", "Invalid provider response"
             except ProviderUnavailable:
-                logger.exception(
-                    "Provider unavailable site=%s device=%s",
-                    config.site_slug,
-                    config.provider_device_id,
-                )
+                logger.exception("Provider unavailable site=%s", site_slug)
                 status, message = "503 Service Unavailable", "Provider unavailable"
             except psycopg.Error:
                 logger.exception("Database unavailable")
                 status, message = "503 Service Unavailable", "Database unavailable"
+            else:
+                if terminal_filter is not None:
+                    observations = [
+                        item
+                        for item in observations
+                        if item["terminal"] == terminal_filter
+                    ]
+                    if not observations:
+                        status, message = "404 Not Found", "Terminal not found"
+                        observations = None
+        elif path == "/":
+            site_slug = config.site_slug
+            try:
+                site_name, observations = observe_site(lookup, config, site_slug)
+            except DeviceMissing:
+                status, message = "404 Not Found", "Site not found"
+            except InvalidResponse:
+                logger.warning("Invalid provider response site=%s", site_slug)
+                status, message = "502 Bad Gateway", "Invalid provider response"
+            except ProviderUnavailable:
+                logger.exception("Provider unavailable site=%s", site_slug)
+                status, message = "503 Service Unavailable", "Provider unavailable"
+            except psycopg.Error:
+                logger.exception("Database unavailable")
+                status, message = "503 Service Unavailable", "Database unavailable"
+        else:
+            status, message = "404 Not Found", "Page not found"
 
         content_type = "text/plain; charset=utf-8"
-        if path == "/api/terminal":
+        if path == "/api/terminals" or path.startswith("/api/terminals/"):
             content_type = "application/json"
-            data = observation if observation is not None else {"error": message}
-            body = json.dumps(data)
-        elif observation is not None:
+            if observations is not None and path.startswith("/api/terminals/"):
+                body = json.dumps(
+                    observations[0] if observations else {"error": "Terminal not found"}
+                )
+            else:
+                body = json.dumps(
+                    observations if observations is not None else {"error": message}
+                )
+        elif observations is not None:
             content_type = "text/html; charset=utf-8"
-            body = render_dashboard(observation)
+            body = render_site(
+                site_name or config.site_slug, observations, config.site_slug
+            )
         else:
             body = message
         logger.info("%s %s -> %s", method, path, status)
@@ -199,11 +270,10 @@ if __name__ == "__main__":
     config = load_config()
     configure_logging(config.log_dir)
     logger.info(
-        "Starting dashboard host=%s port=%s site=%s device=%s log_dir=%s",
+        "Starting dashboard host=%s port=%s site=%s log_dir=%s",
         config.host,
         config.port,
         config.site_slug,
-        config.provider_device_id,
         config.log_dir,
     )
     with make_server(config.host, config.port, create_app(config=config)) as server:

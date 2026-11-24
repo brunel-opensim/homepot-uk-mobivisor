@@ -17,7 +17,6 @@ from homepot.mobivisor.provider import (
 
 DEMO_CONFIG = Config(
     site_slug="demo-restaurant",
-    provider_device_id="demo-pos-1",
     host="127.0.0.1",
     port=8000,
     log_dir=Path("logs"),
@@ -50,21 +49,21 @@ def observations():
 
 class TerminalTest(unittest.TestCase):
     def test_success_and_failure_paths(self):
-        status, body = request(create_app(config=DEMO_CONFIG), "/api/terminal")
+        status, body = request(create_app(config=DEMO_CONFIG), "/api/terminals")
         self.assertEqual(status, "200 OK")
         data = json.loads(body)
-        self.assertEqual(data["terminal"], "Windows POS 1")
-        self.assertEqual(data["site"], "Demo Restaurant")
-        self.assertIsNone(data["device_reported_at"])
+        self.assertEqual(len(data), 1)
+        self.assertEqual(data[0]["terminal"], "Windows POS 1")
+        self.assertEqual(data[0]["site"], "Demo Restaurant")
+        self.assertIsNone(data[0]["device_reported_at"])
 
         status, body = request(create_app(config=DEMO_CONFIG), "/")
         self.assertEqual(status, "200 OK")
         self.assertIn("Windows 11", body)
-        self.assertIn("<dt>Last check-in</dt><dd>Unknown</dd>", body)
         self.assertIn("Synthetic MobiVisor data", body)
         before = observations()
         self.assertGreaterEqual(len(before), 2)
-        self.assertEqual(before[-2][0].isoformat(), data["observed_at"])
+        self.assertEqual(before[-2][0].isoformat(), data[0]["observed_at"])
         self.assertEqual(before[-1][1:], (None, "mobivisor_stub", "Windows 11"))
 
         def missing(_):
@@ -88,13 +87,13 @@ class TerminalTest(unittest.TestCase):
         ):
             with self.subTest(expected=expected):
                 status, _ = request(
-                    create_app(lookup, config=DEMO_CONFIG), "/api/terminal"
+                    create_app(lookup, config=DEMO_CONFIG), "/api/terminals"
                 )
                 self.assertEqual(status, expected)
                 self.assertEqual(observations(), before)
 
         status, _ = request(
-            create_app(config=DEMO_CONFIG), "/api/terminal", method="POST"
+            create_app(config=DEMO_CONFIG), "/api/terminals", method="POST"
         )
         self.assertEqual(status, "405 Method Not Allowed")
         self.assertEqual(observations(), before)
@@ -106,11 +105,12 @@ class TerminalTest(unittest.TestCase):
             self.assertEqual(device_id, "demo-pos-1")
             return Inventory("Windows 10", None, "test_adapter", report_time)
 
-        status, body = request(create_app(lookup, config=DEMO_CONFIG), "/api/terminal")
+        status, body = request(create_app(lookup, config=DEMO_CONFIG), "/api/terminals")
         self.assertEqual(status, "200 OK")
         data = json.loads(body)
-        self.assertEqual(data["source"], "test_adapter")
-        self.assertEqual(data["device_reported_at"], report_time.isoformat())
+        self.assertEqual(len(data), 1)
+        self.assertEqual(data[0]["source"], "test_adapter")
+        self.assertEqual(data[0]["device_reported_at"], report_time.isoformat())
         expected = (report_time, "test_adapter", "Windows 10")
         self.assertEqual(observations()[-1][1:], expected)
 
@@ -118,3 +118,7 @@ class TerminalTest(unittest.TestCase):
         self.assertEqual(status, "200 OK")
         self.assertIn(report_time.isoformat(), body)
         self.assertIn("test_adapter", body)
+
+
+if __name__ == "__main__":
+    unittest.main()
