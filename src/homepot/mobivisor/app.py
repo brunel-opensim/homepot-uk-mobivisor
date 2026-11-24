@@ -38,14 +38,16 @@ def observe_site(lookup: DeviceProvider, config: Config, site_slug: str):
         devices = conn.execute(
             """
             SELECT id, name, mobivisor_device_id
-            FROM devices WHERE site_id = %s ORDER BY id
+            FROM devices
+            WHERE site_id = %s AND monitored = true
+            ORDER BY id
             """,
             (site_id,),
         ).fetchall()
 
         observations = []
         saw_invalid = False
-        for device_id, terminal_name, provider_id in devices:
+        for device_db_id, terminal_name, provider_id in devices:
             try:
                 inventory = lookup(provider_id)
             except DeviceMissing:
@@ -76,7 +78,7 @@ def observe_site(lookup: DeviceProvider, config: Config, site_slug: str):
                 VALUES (%s, %s, %s, %s, %s, %s)
                 """,
                 (
-                    device_id,
+                    device_db_id,
                     inventory.source,
                     fetched_at,
                     inventory.device_reported_at,
@@ -94,6 +96,8 @@ def observe_site(lookup: DeviceProvider, config: Config, site_slug: str):
             observations.append(
                 {
                     "terminal": terminal_name,
+                    "device_id": provider_id,
+                    "device_db_id": device_db_id,
                     "site": site_name,
                     "operating_system": inventory.operating_system,
                     "agent_version": inventory.agent_version,
@@ -290,16 +294,21 @@ def render_site(site_name: str, observations: list[dict], site_slug: str = "") -
             f'<a href="{json_href}">(JSON)</a>'
         )
         management_update = escape(observation["last_management_update"] or "Unknown")
+        remove_form = (
+            f'<form method="post" action="/devices/remove" style="display:inline">'
+            f'<input type="hidden" name="db_id" value="{observation["device_db_id"]}">'
+            f'<button type="submit">Remove</button></form>'
+        )
         rows.append(
             "<tr>"
             f"<td>{terminal_link}</td><td>{os_value}</td><td>{version}</td>"
             f"<td>{reported_at}</td>"
             f"<td>{management_update}</td>"
             f'<td><time datetime="{observed_at}">{observed_at}</time></td>'
-            f"<td>{source_label}</td></tr>"
+            f"<td>{source_label}</td><td>{remove_form}</td></tr>"
         )
     body = (
-        "".join(rows) if rows else ('<tr><td colspan="7">No terminals found.</td></tr>')
+        "".join(rows) if rows else ('<tr><td colspan="8">No terminals found.</td></tr>')
     )
     site = escape(site_name)
     return f"""<!doctype html>
@@ -321,7 +330,7 @@ nav a {{ margin-right: .75rem; }}
 <main><h1>{site}</h1>
 <table><thead><tr><th>Terminal</th><th>Operating system</th><th>Agent version</th>
 <th>Last check-in</th><th>Last management update</th><th>Lookup time (UTC)</th>
-<th>Source</th></tr></thead>
+<th>Source</th><th>Action</th></tr></thead>
 <tbody>{body}</tbody></table></main></html>"""
 
 
@@ -339,6 +348,14 @@ def add_device(site_slug: str, device_id: str, name: str):
             ON CONFLICT (mobivisor_device_id) DO NOTHING
             """,
             (site[0], device_id, name),
+        )
+
+
+def remove_device(device_db_id: int):
+    with psycopg.connect("", connect_timeout=5) as conn:
+        conn.execute(
+            "UPDATE devices SET monitored = false WHERE id = %s",
+            (device_db_id,),
         )
 
 
@@ -403,6 +420,18 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
                 status, message = "503 Service Unavailable", "Database unavailable"
             else:
                 start_response("303 See Other", [("Location", "/discover")])
+                return [b""]
+        elif path == "/devices/remove" and method == "POST":
+            length = int(environ.get("CONTENT_LENGTH") or 0)
+            raw_body = environ["wsgi.input"].read(length).decode("utf-8")
+            form = parse_qs(raw_body)
+            try:
+                remove_device(int(form.get("db_id", ["0"])[0]))
+            except (ValueError, psycopg.Error):
+                logger.exception("Database unavailable")
+                status, message = "503 Service Unavailable", "Database unavailable"
+            else:
+                start_response("303 See Other", [("Location", "/")])
                 return [b""]
         elif method != "GET":
             status, message = "405 Method Not Allowed", "Use GET"
