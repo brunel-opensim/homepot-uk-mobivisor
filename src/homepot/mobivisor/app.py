@@ -259,7 +259,7 @@ def render_discovery(devices: list[dict], site_slug: str) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Device discovery | HOMEPOT UK</title>
 <style>
-body {{ margin: 2rem auto; padding: 0 1rem; max-width: 70rem;
+body {{ margin: 2rem auto; padding: 0 1rem; max-width: 100%;
         font: 1rem/1.5 system-ui, sans-serif; color: #15283a; background: #f5f8fb; }}
 main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
         width: 80%;
