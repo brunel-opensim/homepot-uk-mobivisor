@@ -9,14 +9,19 @@ Standalone MobiVisor dashboard and integration API for the HOMEPOT UK food and r
 
 ## Current status
 
-This repository is a read-only local prototype. It looks up the seeded demo
-terminals for a site, renders a dashboard and JSON endpoint, and records each
-successful lookup in PostgreSQL. The minimised deployment goal is to replace
-the stub with one MobiVisor API adapter and verify that lookup from the UK
-server. Operator authentication, site scoping, actions and AI features are
-deferred in the [roadmap](docs/roadmap.md), not implemented behaviour.
+This repository is a local operator dashboard and integration API. It reads
+monitored Windows POS terminals for a configured site from either a synthetic
+provider or the MobiVisor HTTP adapter, records each successful lookup in
+PostgreSQL, and renders a dashboard, per-terminal history and JSON endpoints.
+The Discover page lists devices reported by MobiVisor and lets an operator add
+or remove terminals from the local dashboard. Live lookups from the UK server
+are still pending Dealdio authorisation.
 
-## Install and run the local read-only prototype
+There is no operator authentication and no MobiVisor action submission; those
+are deferred in the [roadmap](docs/roadmap.md). Add/remove only changes the
+local `devices.monitored` flag — it does not change MobiVisor.
+
+## Install and run locally
 
 Install dependencies with `python -m pip install -r requirements.txt` in a
 Python 3.12 virtual environment. That file installs this package in editable
@@ -34,11 +39,33 @@ sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/seed/demo.sql
 sh scripts/with-project-db.sh python -m homepot.mobivisor.app
 ```
 
-Open http://127.0.0.1:8000/ for the dashboard or
-http://127.0.0.1:8000/api/terminals for JSON. Terminal names in the dashboard
-link to their individual JSON view at `/api/terminals/{terminal}`. Each
-successful lookup records a synthetic observation. The prototype listens on
-loopback for local development and uses a stub provider without live credentials.
+Open http://127.0.0.1:8000/ for the dashboard,
+http://127.0.0.1:8000/discover for device discovery, or
+http://127.0.0.1:8000/api/terminals for JSON. The dashboard shows only
+monitored terminals. Terminal names link to an HTML history page at
+`/terminals/{terminal}`; the adjacent `(JSON)` link opens
+`/api/terminals/{terminal}`. Each successful lookup records an observation.
+
+Without live credentials the app runs in synthetic mode. Setting both
+`HOMEPOT_MOBIVISOR_BASE_URL` and `HOMEPOT_MOBIVISOR_TOKEN` enables the live
+adapter and device discovery.
+
+## Pages and endpoints
+
+| Route | Purpose |
+| --- | --- |
+| `GET /` | Dashboard for the configured site: monitored terminals only. |
+| `GET /discover` | Devices reported by MobiVisor, with Add/Mapped actions. Needs live config. |
+| `GET /terminals/{terminal}` | Observation history for one terminal. |
+| `GET /api/terminals` | JSON inventory for all monitored terminals. |
+| `GET /api/terminals/{terminal}` | JSON inventory for one terminal. |
+| `GET /api/terminals/{terminal}/history` | JSON observation history for one terminal. |
+| `GET /api/discover` | JSON device list from MobiVisor with a `mapped` flag. |
+| `POST /devices` | Add or re-enable a device on the configured site. |
+| `POST /devices/remove` | Stop monitoring a device; its history is kept. |
+
+The two `POST` routes are unauthenticated local-only controls. Keep the app on
+loopback until operator authentication is added.
 
 ## Run the tests
 
@@ -57,8 +84,10 @@ local check sequence.
 
 ## Configuration
 
-The prototype reads its settings from the environment. Copy the values from
-`.env.example` into your shell environment or export them directly.
+The application reads settings from the environment only; a `.env` file is a
+local convenience and must be sourced into the shell before starting the app.
+Copy the values from `.env.example` into your shell environment or export them
+directly.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -66,7 +95,7 @@ The prototype reads its settings from the environment. Copy the values from
 | `HOMEPOT_HOST` | `127.0.0.1` | Loopback listener host. |
 | `HOMEPOT_PORT` | `8000` | Listener port. |
 | `HOMEPOT_LOG_DIR` | `logs` | Directory for the rotating log file. |
-| `HOMEPOT_MOBIVISOR_BASE_URL` | unset | Optional MobiVisor management API base URL. When set with a token, the app uses the live adapter instead of the stub. |
+| `HOMEPOT_MOBIVISOR_BASE_URL` | unset | Optional MobiVisor management API base URL. With a token, enables the live adapter and discovery. |
 | `HOMEPOT_MOBIVISOR_TOKEN` | unset | Optional bearer JWT for the live adapter. Keep this server-side. |
 | `HOMEPOT_PROVIDER_TIMEOUT` | `10` | Timeout in seconds for live provider requests. |
 
@@ -74,8 +103,9 @@ The wrapper pins `PGUSER` and `PGDATABASE` to this project and clears inherited
 `PG*` settings. Override them with `HOMEPOT_MOBIVISOR_PGUSER`,
 `HOMEPOT_MOBIVISOR_PGDATABASE`, `HOMEPOT_MOBIVISOR_PGHOST`,
 `HOMEPOT_MOBIVISOR_PGPORT` and `HOMEPOT_MOBIVISOR_PGPASSWORD` if needed.
-Changing the site requires a matching row in the database, and the stub
-provider only answers the configured demo device ID.
+Changing the site requires a matching row in the database. The synthetic
+provider only answers the configured demo device ID; discovery needs live
+credentials.
 
 ## Logging
 
@@ -91,6 +121,11 @@ keeps the directory in the repository.
 - `Lookup time (UTC)` is `observed_at`: when the UK API fetched the data.
 - `Last check-in` is `device_reported_at`: a provider-supplied device report
   time. The stub does not supply one, so the dashboard shows **Unknown**.
+- `Last management update` is `last_management_update`: the management API's
+  `updatedAt` value when supplied, otherwise **Unknown**. It is a provider
+  timestamp, not evidence of device connectivity.
+- Only monitored terminals are listed. Removing one keeps its database row and
+  history; it can be re-added from Discover.
 - A recent lookup time alone does not prove device connectivity or POS
   application health. See the [database guide](db/README.md) and
   [architecture](docs/architecture.md) for the distinction.
