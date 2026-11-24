@@ -6,6 +6,7 @@ DECLARE
     test_device_id bigint;
     fetched_at timestamptz := '2026-01-01 12:00:00+00';
     reported_at timestamptz := '2026-01-01 11:55:00+00';
+    management_at timestamptz := '2026-01-01 11:50:00+00';
 BEGIN
     INSERT INTO sites (slug, name) VALUES ('test-site', 'Test restaurant')
         RETURNING id INTO test_site_id;
@@ -13,20 +14,23 @@ BEGIN
         VALUES (test_site_id, 'test-terminal', 'Test POS')
         RETURNING id INTO test_device_id;
 
-    INSERT INTO device_observations (device_id, source, observed_at, device_reported_at)
-        VALUES (test_device_id, 'mobivisor', fetched_at, NULL),
-               (test_device_id, 'mobivisor', fetched_at, reported_at);
+    INSERT INTO device_observations
+        (device_id, source, observed_at, device_reported_at, last_management_update)
+        VALUES (test_device_id, 'mobivisor', fetched_at, NULL, management_at),
+               (test_device_id, 'mobivisor', fetched_at, reported_at, NULL);
 
     IF NOT EXISTS (
         SELECT FROM device_observations
         WHERE device_id = test_device_id AND observed_at = fetched_at
           AND device_reported_at IS NULL
+          AND last_management_update = management_at
     ) OR NOT EXISTS (
         SELECT FROM device_observations
         WHERE device_id = test_device_id AND observed_at = fetched_at
           AND device_reported_at = reported_at
+          AND last_management_update IS NULL
     ) THEN
-        RAISE EXCEPTION 'Fetch time and device report time must be stored independently';
+        RAISE EXCEPTION 'Fetch, report and management times must be stored independently';
     END IF;
 
     BEGIN

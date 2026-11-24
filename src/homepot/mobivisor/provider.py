@@ -124,15 +124,16 @@ def list_mobivisor_devices(
     for item in payload:
         if not isinstance(item, dict):
             raise InvalidResponse
+        device_id = item.get("_id")
+        if not isinstance(device_id, str) or not device_id.strip():
+            continue
         status = item.get("status")
         if status is not None and not isinstance(status, dict):
             raise InvalidResponse
         status = status or {}
         summaries.append(
             {
-                "device_id": (
-                    item.get("_id") if isinstance(item.get("_id"), str) else None
-                ),
+                "device_id": device_id,
                 "name": (
                     item.get("displayName")
                     if isinstance(item.get("displayName"), str)

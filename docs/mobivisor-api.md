@@ -47,7 +47,9 @@ flowchart TB
 - `GET /api/terminals/{terminal}` returns the normalized inventory for one
   terminal. The dashboard's `(JSON)` link opens this endpoint.
 - `GET /api/terminals/{terminal}/history` returns stored observations for one
-  terminal, newest first and limited to 20 records.
+  terminal, newest first and limited to 20 records. Each record includes the
+  fetch time, device report time, management update time, OS, agent version and
+  source.
 - `GET /api/discover` returns devices from MobiVisor with a `mapped` flag
   showing whether each is currently monitored on the dashboard.
 - `GET /discover` renders the same list as an HTML page with Add/Mapped actions.

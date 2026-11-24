@@ -1,8 +1,12 @@
-"""Runtime settings for the local read-only prototype."""
+"""Runtime settings for the local dashboard and integration API."""
 
 import os
 from dataclasses import dataclass
 from pathlib import Path
+
+
+class ConfigError(ValueError):
+    """An environment setting has an invalid value."""
 
 
 @dataclass(frozen=True)
@@ -18,14 +22,36 @@ class Config:
     provider_timeout: float = 10.0
 
 
+def _env_int(name: str, default: str) -> int:
+    raw = os.environ.get(name, default)
+    try:
+        return int(raw)
+    except ValueError as exc:
+        raise ConfigError(f"{name} must be an integer") from exc
+
+
+def _env_float(name: str, default: str) -> float:
+    raw = os.environ.get(name, default)
+    try:
+        return float(raw)
+    except ValueError as exc:
+        raise ConfigError(f"{name} must be a number") from exc
+
+
 def load_config() -> Config:
     """Read settings from the environment, defaulting to the seeded demo values."""
+    port = _env_int("HOMEPOT_PORT", "8000")
+    if not 1 <= port <= 65535:
+        raise ConfigError("HOMEPOT_PORT must be between 1 and 65535")
+    timeout = _env_float("HOMEPOT_PROVIDER_TIMEOUT", "10")
+    if timeout <= 0:
+        raise ConfigError("HOMEPOT_PROVIDER_TIMEOUT must be positive")
     return Config(
         site_slug=os.environ.get("HOMEPOT_SITE_SLUG", "demo-restaurant"),
         host=os.environ.get("HOMEPOT_HOST", "127.0.0.1"),
-        port=int(os.environ.get("HOMEPOT_PORT", "8000")),
+        port=port,
         log_dir=Path(os.environ.get("HOMEPOT_LOG_DIR", "logs")),
         mobivisor_base_url=os.environ.get("HOMEPOT_MOBIVISOR_BASE_URL"),
         mobivisor_token=os.environ.get("HOMEPOT_MOBIVISOR_TOKEN"),
-        provider_timeout=float(os.environ.get("HOMEPOT_PROVIDER_TIMEOUT", "10")),
+        provider_timeout=timeout,
     )
