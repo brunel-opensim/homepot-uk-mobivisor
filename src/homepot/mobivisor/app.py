@@ -197,7 +197,8 @@ main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
         width: 80%;
         overflow-x: auto;
         border-radius: 12px; background: white; }}
-table {{ width: 100%; border-collapse: collapse; }}
+table {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
+th, td {{ word-break: break-word; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
 th {{ font-weight: 600; }}
 a {{ color: #2b697d; }}
@@ -256,7 +257,8 @@ main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
         width: 80%;
         overflow-x: auto;
         border-radius: 12px; background: white; }}
-table {{ width: 100%; border-collapse: collapse; }}
+table {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
+th, td {{ word-break: break-word; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
 th {{ font-weight: 600; }}
 a {{ color: #2b697d; }}
@@ -326,7 +328,8 @@ main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
         width: 80%;
         overflow-x: auto;
         border-radius: 12px; background: white; }}
-table {{ width: 100%; border-collapse: collapse; }}
+table {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
+th, td {{ word-break: break-word; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
 th {{ font-weight: 600; }}
 nav {{ margin-bottom: 1rem; }}
