@@ -201,6 +201,7 @@ main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
         box-shadow: 0 10px 30px rgba(15, 23, 42, .08); }}
 table {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
 th, td {{ word-break: break-word; }}
+td:last-child {{ white-space: nowrap; width: 1%; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
 tbody tr:hover {{ background: #f8fafc; }}
 th {{ font-weight: 600; background: #e2e8f0; }}
@@ -268,6 +269,7 @@ main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
         box-shadow: 0 10px 30px rgba(15, 23, 42, .08); }}
 table {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
 th, td {{ word-break: break-word; }}
+td:last-child {{ white-space: nowrap; width: 1%; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
 tbody tr:hover {{ background: #f8fafc; }}
 th {{ font-weight: 600; background: #e2e8f0; }}
@@ -346,6 +348,7 @@ main {{ padding: 1.5rem; border: 1px solid #cbd5e1;
         box-shadow: 0 10px 30px rgba(15, 23, 42, .08); }}
 table {{ width: 100%; border-collapse: collapse; table-layout: fixed; }}
 th, td {{ word-break: break-word; }}
+td:last-child {{ white-space: nowrap; width: 1%; }}
 th, td {{ padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }}
 tbody tr:hover {{ background: #f8fafc; }}
 th {{ font-weight: 600; background: #e2e8f0; }}
