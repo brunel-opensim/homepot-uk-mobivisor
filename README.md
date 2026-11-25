@@ -143,8 +143,9 @@ keeps the directory in the repository.
 ## Reading the dashboard
 
 - `Lookup time (UTC)` is `observed_at`: when the UK API fetched the data.
-- `Last check-in` is `device_reported_at`: a provider-supplied device report
-  time. The stub does not supply one, so the dashboard shows **Unknown**.
+- `Last check-in` is `device_reported_at` in JSON. It is not currently shown
+  in the HTML tables because no provider report timestamp is verified; the
+  stub does not supply one.
 - `Last management update` is `last_management_update`: the management API's
   `updatedAt` value when supplied, otherwise **Unknown**. It is a provider
   timestamp, not evidence of device connectivity. It is stored with each
