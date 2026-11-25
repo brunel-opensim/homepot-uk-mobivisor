@@ -373,7 +373,7 @@ class RouteTest(unittest.TestCase):
         self.assertIn('<a href="/discover">Discover</a>', body)
         self.assertIn("Monitored devices reported by MobiVisor.", body)
         self.assertIn("Last management update", body)
-        self.assertIn("2026-01-02T00:00:00+00:00", body)
+        self.assertIn("2 Jan 2026, 00:00:00 UTC", body)
         self.assertIn("(JSON)", body)
         self.assertIn(f'href="/devices/{quote(DEVICE_NAME_1, safe="")}/history"', body)
 
@@ -463,7 +463,7 @@ class RouteTest(unittest.TestCase):
         self.assertIn(f"Device {DEVICE_NAME_1} information.", body)
         self.assertIn("Lookup time (UTC)", body)
         self.assertIn("Last management update", body)
-        self.assertIn("2026-01-02T00:00:00+00:00", body)
+        self.assertIn("2 Jan 2026, 00:00:00 UTC", body)
         self.assertIn("routes-agent-1", body)
         self.assertNotIn("Routes Test Restaurant", body)
 
