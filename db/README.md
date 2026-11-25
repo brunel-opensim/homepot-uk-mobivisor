@@ -19,11 +19,23 @@ using a connection configured through the standard PostgreSQL client settings.
 ```sh
 psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_initial.sql
 psql -X -v ON_ERROR_STOP=1 -f db/migrations/002_last_management_update.sql
+psql -X -v ON_ERROR_STOP=1 -f db/migrations/003_users.sql
 psql -X -v ON_ERROR_STOP=1 -f db/tests/initial_schema.sql
 ```
 
 CI runs these files against PostgreSQL 16. The migrations apply in order; the
 second one is safe to re-run. The smoke test rolls back its synthetic records.
+
+Operators are added manually; there is no registration endpoint. From the repo
+root, with the project database wrapper, run:
+
+```sh
+sh scripts/with-project-db.sh python scripts/add_user.py operator@example.com
+```
+
+The script prompts for the password without echoing it and stores only a
+PBKDF2 hash with a per-user salt. Use `--update` to replace an existing
+operator's password.
 
 Observations start in a regular PostgreSQL table. Consider a TimescaleDB
 hypertable when the available sampling cadence and history requirements are
