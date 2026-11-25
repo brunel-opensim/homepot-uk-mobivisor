@@ -347,6 +347,23 @@ def render_error(message: str, csrf: str = "") -> str:
 <main>{navigation(csrf)}<p>{text}</p></main></html>"""
 
 
+def _format_timestamp(value: object) -> str:
+    """Render an ISO timestamp in a compact, human-readable UTC form."""
+    if not isinstance(value, str) or not value:
+        return "Unknown"
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return escape(value)
+    if parsed.tzinfo is None:
+        return escape(value)
+    utc = parsed.astimezone(UTC)
+    time_text = utc.strftime("%H:%M:%S")
+    if utc.microsecond:
+        time_text += f".{utc.microsecond // 1000:03d}"
+    return f"{utc.day} {utc:%b} {utc:%Y}, {time_text} UTC"
+
+
 def render_device_history(
     site_name: str, device_name: str, history: list[dict], csrf: str = ""
 ) -> str:
@@ -356,7 +373,7 @@ def render_device_history(
         version = escape(item["agent_version"] or "Unknown")
         environment = escape(item.get("environment") or "Unknown")
         model = escape(item.get("model") or "Unknown")
-        management_update = escape(item["last_management_update"] or "Unknown")
+        management_update = _format_timestamp(item.get("last_management_update"))
         observed_at = escape(item["observed_at"])
         rows.append(
             "<tr>"
@@ -453,7 +470,7 @@ def render_site(
         device_link = (
             f'<a href="{detail_href}">{name}</a> ' f'<a href="{json_href}">(JSON)</a>'
         )
-        management_update = escape(observation["last_management_update"] or "Unknown")
+        management_update = _format_timestamp(observation.get("last_management_update"))
         remove_form = (
             f'<form method="post" action="/devices/remove" style="display:inline">'
             f'<input type="hidden" name="db_id" value="{observation["device_db_id"]}">'
