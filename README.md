@@ -36,6 +36,7 @@ PostgreSQL work cannot leak in. From the repository root:
 ```sh
 sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_initial.sql
 sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/002_last_management_update.sql
+sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/003_users.sql
 sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/seed/demo.sql
 sh scripts/with-project-db.sh python -m homepot.mobivisor.app
 ```
