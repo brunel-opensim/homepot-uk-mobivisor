@@ -391,8 +391,7 @@ def render_discovery(devices: list[dict], site_slug: str, csrf: str = "") -> str
     for device in devices:
         device_id = escape(str(device.get("device_id") or "Unknown"))
         raw_device_id = str(device.get("device_id") or "")
-        name = escape(str(device.get("name") or "Unknown"))
-        raw_name = str(device.get("name") or raw_device_id)
+        raw_name = str(device.get("name") or device.get("user") or raw_device_id)
         user = escape(str(device.get("user") or "Unknown"))
         environment = escape(str(device.get("environment") or "Unknown"))
         model = escape(str(device.get("model") or "Unknown"))
@@ -412,12 +411,12 @@ def render_discovery(devices: list[dict], site_slug: str, csrf: str = "") -> str
             )
         rows.append(
             "<tr>"
-            f"<td>{device_id}</td><td>{name}</td><td>{user}</td>"
+            f"<td>{device_id}</td><td>{user}</td>"
             f"<td>{environment}</td><td>{model}</td><td>{os_value}</td>"
             f"<td>{updated}</td><td>{action}</td></tr>"
         )
     body = (
-        "".join(rows) if rows else ('<tr><td colspan="8">No devices found.</td></tr>')
+        "".join(rows) if rows else ('<tr><td colspan="7">No devices found.</td></tr>')
     )
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8">
@@ -427,7 +426,7 @@ def render_discovery(devices: list[dict], site_slug: str, csrf: str = "") -> str
 <main>{navigation(csrf)}
 <p>Devices reported by MobiVisor. Mapped devices are shown on
 the dashboard.</p>
-<table><thead><tr><th>Device ID</th><th>Name</th><th>User</th><th>Environment</th>
+<table><thead><tr><th>Device ID</th><th>User</th><th>Environment</th>
 <th>Model</th><th>OS</th><th>Last management update</th>
 <th>Action</th></tr></thead>
 <tbody>{body}</tbody></table></main></html>"""
