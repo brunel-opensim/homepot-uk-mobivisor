@@ -374,18 +374,16 @@ def render_device_history(
         environment = escape(item.get("environment") or "Unknown")
         model = escape(item.get("model") or "Unknown")
         management_update = _format_timestamp(item.get("last_management_update"))
-        observed_at = escape(item["observed_at"])
         rows.append(
             "<tr>"
             f"<td>{environment}</td><td>{model}</td>"
             f"<td>{os_value}</td><td>{version}</td>"
-            f"<td>{management_update}</td>"
-            f'<td><time datetime="{observed_at}">{observed_at}</time></td></tr>'
+            f"<td>{management_update}</td></tr>"
         )
     body = (
         "".join(rows)
         if rows
-        else ('<tr><td colspan="6">No observations yet.</td></tr>')
+        else ('<tr><td colspan="5">No observations yet.</td></tr>')
     )
     device = escape(device_name)
     return f"""<!doctype html>
@@ -397,7 +395,7 @@ def render_device_history(
 <p>Device {device} information.</p>
 <table><thead><tr><th>Environment</th><th>Model</th>
 <th>Operating system</th><th>Agent version</th>
-<th>Last management update</th><th>Lookup time (UTC)</th></tr></thead>
+<th>Last management update</th></tr></thead>
 <tbody>{body}</tbody></table></main></html>"""
 
 
@@ -457,7 +455,6 @@ def render_site(
         version = escape(observation["agent_version"] or "Unknown")
         environment = escape(observation.get("environment") or "Unknown")
         model = escape(observation.get("model") or "Unknown")
-        observed_at = escape(observation["observed_at"])
         raw_name = observation["name"]
         detail_href = escape(f"/devices/{quote(raw_name, safe='')}/history")
         if site_slug:
@@ -482,11 +479,10 @@ def render_site(
             f"<td>{device_link}</td><td>{environment}</td><td>{model}</td>"
             f"<td>{os_value}</td><td>{version}</td>"
             f"<td>{management_update}</td>"
-            f'<td><time datetime="{observed_at}">{observed_at}</time></td>'
             f'<td class="action">{remove_form}</td></tr>'
         )
     body = (
-        "".join(rows) if rows else ('<tr><td colspan="8">No devices found.</td></tr>')
+        "".join(rows) if rows else ('<tr><td colspan="7">No devices found.</td></tr>')
     )
     site = escape(site_name)
     return f"""<!doctype html>
@@ -499,7 +495,7 @@ def render_site(
 to monitor them here.</p>
 <table><thead><tr><th>Device</th><th>Environment</th><th>Model</th>
 <th>Operating system</th><th>Agent version</th>
-<th>Last management update</th><th>Lookup time (UTC)</th>
+<th>Last management update</th>
 <th class="action">Action</th></tr></thead>
 <tbody>{body}</tbody></table></main></html>"""
 
