@@ -409,7 +409,7 @@ def render_discovery(devices: list[dict], site_slug: str, csrf: str = "") -> str
         environment = escape(str(device.get("environment") or "Unknown"))
         model = escape(str(device.get("model") or "Unknown"))
         os_value = escape(str(device.get("operating_system") or "Unknown"))
-        updated = escape(str(device.get("last_management_update") or "Unknown"))
+        updated = _format_timestamp(device.get("last_management_update"))
         if device.get("mapped"):
             action = "Mapped"
         else:
