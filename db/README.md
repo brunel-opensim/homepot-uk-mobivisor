@@ -30,7 +30,7 @@ Operators are added manually; there is no registration endpoint. From the repo
 root, with the project database wrapper, run:
 
 ```sh
-sh scripts/with-project-db.sh python scripts/add_user.py operator@example.com
+sh scripts/with-project-db.sh python tools/add_user.py operator@example.com
 ```
 
 The script prompts for the password without echoing it and stores only a
