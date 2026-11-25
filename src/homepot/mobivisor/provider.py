@@ -14,7 +14,7 @@ from urllib.request import Request, urlopen
 
 
 class DeviceMissing(Exception):
-    """The provider could not find the configured terminal."""
+    """The provider could not find the configured device."""
 
 
 class ProviderUnavailable(Exception):
@@ -43,7 +43,7 @@ class Inventory:
 
 
 class DeviceProvider(Protocol):
-    """Look up a terminal and return validated, provider-independent inventory."""
+    """Look up a device and return validated, provider-independent inventory."""
 
     def __call__(self, device_id: str, /) -> Inventory:
         """Return inventory or raise a domain error from this module."""

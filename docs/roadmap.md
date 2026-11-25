@@ -1,6 +1,6 @@
 # UK demonstrator implementation roadmap
 
-The goal of the minimised demonstrator is to read enrolled Windows POS terminal inventory from Dealdio's MobiVisor management API through a small UK integration API and dashboard. HOMEPOT Client remains the independent agent-based implementation of the same UK use case. See the [architecture](architecture.md) and [integration guide](mobivisor-api.md).
+The goal of the minimised demonstrator is to read enrolled Windows POS device inventory from Dealdio's MobiVisor management API through a small UK integration API and dashboard. HOMEPOT Client remains the independent agent-based implementation of the same UK use case. See the [architecture](architecture.md) and [integration guide](mobivisor-api.md).
 
 ## Progress at a glance
 
@@ -11,11 +11,12 @@ The goal of the minimised demonstrator is to read enrolled Windows POS terminal 
 | Initial PostgreSQL schema | Complete | [Database guide](../db/README.md) and migration checks on PostgreSQL 16. |
 | Read-only prototype | Complete | [PR #6](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/6) added the synthetic lookup, dashboard and PostgreSQL tests; [PR #7](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/7) added the typed provider interface. |
 | MobiVisor HTTP adapter | Complete locally | [PR #18](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/18) added the live adapter; [PR #22](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/22) added the sanitised fixture. Live verification from the UK server is pending. |
-| Multi-device dashboard | Complete | [PR #19](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/19) added multiple terminals and the site-level JSON endpoint. |
-| Terminal history | Complete | [PR #23](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/23) added per-terminal history pages and JSON. |
+| Multi-device dashboard | Complete | [PR #19](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/19) added multiple devices and the site-level JSON endpoint. |
+| Device history | Complete | [PR #23](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/23) added per-device history pages and JSON. |
 | Discovery and local add/remove | Complete locally | [PR #25](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/25) added discovery; add/remove followed in PR #28–30, with `monitored` filtering in PR #40–41. |
 | Management update timestamp | Complete | [PR #24](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/24) surfaced `last_management_update` from `updatedAt`. |
 | Operator login | Complete | [PR #61](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/61) added the login-only page, signed sessions and CSRF tokens. |
+| Device terminology | Complete | [PR #65](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/65) renamed the public UI, routes and JSON fields from terminal to device, with legacy aliases. |
 | Read-only deployment | Pending | Needs authorised lookup from the UK server. |
 
 Update this table when a milestone changes state. Link the implementation PR and
@@ -26,16 +27,16 @@ test evidence, and record the open dependency for blocked work.
 - One Python application with modules for routes, server-rendered pages and the
   provider adapter. Demo and live site mappings are seeded or added through the
   local app.
-- `/dashboard` and `GET /api/terminals` show the monitored terminals for a site, with
+- `/dashboard` and `GET /api/devices` show the monitored devices for a site, with
   OS, agent version, source and timestamps. `/discover` lists devices reported
   by MobiVisor and lets an operator add or remove them from the dashboard.
-- `/terminals/{terminal}` and `GET /api/terminals/{terminal}/history` show
-  stored observations. `GET /api/terminals/{terminal}` returns one terminal's
+- `/devices/{name}/history` and `GET /api/devices/{name}/history` show
+  stored observations. `GET /api/devices/{name}` returns one device's
   inventory, and `GET /api/discover` returns the device list as JSON.
 - Operator login is required for all routes. Users are added manually with
   `tools/add_user.py`; passwords are stored as PBKDF2 hashes and sessions use
   a signed cookie plus CSRF-protected forms.
-- CI covers a successful lookup, a missing terminal, an unavailable provider,
+- CI covers a successful lookup, a missing device, an unavailable provider,
   invalid responses and an unknown device report time. Coverage for the newer
   discovery, add/remove and history routes is still being added.
 
@@ -48,7 +49,7 @@ synthetic mode remains the default for local development and CI.
 
 | Confirm with Dealdio | Use in the implementation |
 | --- | --- |
-| Sanitised response from `GET /devices/{deviceId}` for an enrolled Windows terminal | Verified against the sanitised fixture and mocked transport tests. |
+| Sanitised response from `GET /devices/{deviceId}` for an enrolled Windows device | Verified against the sanitised fixture and mocked transport tests. |
 | Management API ID stability across a reboot or reconnect | Verify the persisted mapping separately from agent UDID persistence. |
 | Timestamp meaning, update trigger and behaviour with the Monitor tab closed | `updatedAt` is shown as `last_management_update`; confirm whether any timestamp supports a last check-in label. |
 | Available read-only service token scope and access from the UK server | Keep credentials in runtime configuration and verify the authorised lookup from the deployment host. |
@@ -63,7 +64,7 @@ from the UK server.
 
 - Deploy the dashboard and API to the existing UK server as one small service.
   Apply the migration, verify PostgreSQL access and run a read-only smoke check.
-- **Complete when** the UK server can look up the enrolled test terminal with
+- **Complete when** the UK server can look up the enrolled test device with
   read-only access, persist its observation and show it to an operator.
 
 ## Known limitations before deployment
@@ -89,8 +90,8 @@ Not needed for the minimised read-only demonstrator:
 
 ## Storage and delivery decisions
 
-PostgreSQL owns restaurant and terminal mappings and records observations in an
+PostgreSQL owns restaurant and device mappings and records observations in an
 indexed table. `devices.monitored` controls which mapped devices appear on the
 dashboard; removing a device keeps its history. Keep synthetic fixtures in CI
-and use the dedicated Windows terminal only for authorised verification. Keep
+and use the dedicated Windows device only for authorised verification. Keep
 credentials and raw provider responses out of issue or PR evidence.

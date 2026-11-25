@@ -26,10 +26,10 @@ DEVICE_ID_1 = "routes-dev-1"
 DEVICE_ID_2 = "routes-dev-2"
 DEVICE_ID_3 = "routes-dev-3"
 DEVICE_ID_4 = "routes-dev-4"
-TERMINAL_1 = "Route Terminal 1"
-TERMINAL_2 = "Route Terminal 2"
-TERMINAL_3 = "Route Terminal 3"
-TERMINAL_4 = "Café Terminal"
+DEVICE_NAME_1 = "Route Device 1"
+DEVICE_NAME_2 = "Route Device 2"
+DEVICE_NAME_3 = "Route Device 3"
+DEVICE_NAME_4 = "Café Device"
 ALL_DEVICE_IDS = (DEVICE_ID_1, DEVICE_ID_2, DEVICE_ID_3, DEVICE_ID_4)
 
 SESSION_SECRET = "test-session-secret-with-at-least-thirty-two-chars"
@@ -131,7 +131,7 @@ def discovered_devices():
     return [
         {
             "device_id": DEVICE_ID_1,
-            "name": TERMINAL_1,
+            "name": DEVICE_NAME_1,
             "user": "operator",
             "environment": "restaurant",
             "model": "OptiPlex",
@@ -140,7 +140,7 @@ def discovered_devices():
         },
         {
             "device_id": DEVICE_ID_2,
-            "name": TERMINAL_2,
+            "name": DEVICE_NAME_2,
             "user": "operator",
             "environment": "restaurant",
             "model": "OptiPlex",
@@ -149,7 +149,7 @@ def discovered_devices():
         },
         {
             "device_id": DEVICE_ID_3,
-            "name": TERMINAL_3,
+            "name": DEVICE_NAME_3,
             "user": "operator",
             "environment": "restaurant",
             "model": "OptiPlex",
@@ -249,7 +249,7 @@ class LoginTest(unittest.TestCase):
         self.assertEqual(status, "303 See Other")
         self.assertEqual(headers[-1], ("Location", "/login"))
 
-        status, body, _ = request(app, "/api/terminals", auth=False)
+        status, body, _ = request(app, "/api/devices", auth=False)
         self.assertEqual(status, "401 Unauthorized")
         self.assertEqual(json.loads(body)["error"], "Log in required")
 
@@ -304,8 +304,8 @@ class RouteTest(unittest.TestCase):
                 (SITE_SLUG, SITE_NAME),
             )
             for device_id, name in (
-                (DEVICE_ID_1, TERMINAL_1),
-                (DEVICE_ID_2, TERMINAL_2),
+                (DEVICE_ID_1, DEVICE_NAME_1),
+                (DEVICE_ID_2, DEVICE_NAME_2),
             ):
                 conn.execute(
                     """
@@ -367,20 +367,22 @@ class RouteTest(unittest.TestCase):
         app = create_app(lookup, config=CONFIG)
         status, body, _ = request(app, "/dashboard")
         self.assertEqual(status, "200 OK")
-        self.assertIn(TERMINAL_1, body)
-        self.assertIn(TERMINAL_2, body)
+        self.assertIn(DEVICE_NAME_1, body)
+        self.assertIn(DEVICE_NAME_2, body)
         self.assertIn('<a href="/dashboard">Dashboard</a>', body)
         self.assertIn('<a href="/discover">Discover</a>', body)
-        self.assertIn("Monitored terminals reported by MobiVisor.", body)
+        self.assertIn("Monitored devices reported by MobiVisor.", body)
         self.assertIn("Last management update", body)
         self.assertIn("2026-01-02T00:00:00+00:00", body)
         self.assertIn("(JSON)", body)
-        self.assertIn(f'href="/terminals/{quote(TERMINAL_1)}"', body)
+        self.assertIn(f'href="/devices/{quote(DEVICE_NAME_1, safe="")}/history"', body)
 
-        status, body, _ = request(app, "/api/terminals")
+        status, body, _ = request(app, "/api/devices")
         self.assertEqual(status, "200 OK")
         data = json.loads(body)
-        self.assertEqual([item["terminal"] for item in data], [TERMINAL_1, TERMINAL_2])
+        self.assertEqual(
+            [item["name"] for item in data], [DEVICE_NAME_1, DEVICE_NAME_2]
+        )
         self.assertEqual(data[0]["last_management_update"], "2026-01-02T00:00:00+00:00")
 
         db_id = self.device_db_id(DEVICE_ID_2)
@@ -390,11 +392,11 @@ class RouteTest(unittest.TestCase):
 
         status, body, _ = request(app, "/dashboard")
         self.assertEqual(status, "200 OK")
-        self.assertIn(TERMINAL_1, body)
-        self.assertNotIn(TERMINAL_2, body)
-        status, body, _ = request(app, "/api/terminals")
-        self.assertEqual([item["terminal"] for item in json.loads(body)], [TERMINAL_1])
-        self.assertEqual(self.device_state(DEVICE_ID_2), (TERMINAL_2, False))
+        self.assertIn(DEVICE_NAME_1, body)
+        self.assertNotIn(DEVICE_NAME_2, body)
+        status, body, _ = request(app, "/api/devices")
+        self.assertEqual([item["name"] for item in json.loads(body)], [DEVICE_NAME_1])
+        self.assertEqual(self.device_state(DEVICE_ID_2), (DEVICE_NAME_2, False))
 
     def test_discovery_mapped_flag_add_and_re_enable(self):
         app = create_app(lookup, config=LIVE_CONFIG)
@@ -420,12 +422,12 @@ class RouteTest(unittest.TestCase):
                 {
                     "site": SITE_SLUG,
                     "device_id": DEVICE_ID_3,
-                    "name": TERMINAL_3,
+                    "name": DEVICE_NAME_3,
                 },
             )
             self.assertEqual(status, "303 See Other")
             self.assertEqual(headers[-1], ("Location", "/discover"))
-            self.assertEqual(self.device_state(DEVICE_ID_3), (TERMINAL_3, True))
+            self.assertEqual(self.device_state(DEVICE_ID_3), (DEVICE_NAME_3, True))
 
             status, body, _ = request(app, "/api/discover")
             self.assertEqual([item["mapped"] for item in json.loads(body)], [True] * 3)
@@ -433,7 +435,7 @@ class RouteTest(unittest.TestCase):
             db_id = self.device_db_id(DEVICE_ID_3)
             status, _, _ = post_form(app, "/devices/remove", {"db_id": str(db_id)})
             self.assertEqual(status, "303 See Other")
-            self.assertEqual(self.device_state(DEVICE_ID_3), (TERMINAL_3, False))
+            self.assertEqual(self.device_state(DEVICE_ID_3), (DEVICE_NAME_3, False))
 
             status, body, _ = request(app, "/api/discover")
             self.assertEqual(
@@ -446,40 +448,44 @@ class RouteTest(unittest.TestCase):
                 {
                     "site": SITE_SLUG,
                     "device_id": DEVICE_ID_3,
-                    "name": TERMINAL_3,
+                    "name": DEVICE_NAME_3,
                 },
             )
             self.assertEqual(status, "303 See Other")
-            self.assertEqual(self.device_state(DEVICE_ID_3), (TERMINAL_3, True))
+            self.assertEqual(self.device_state(DEVICE_ID_3), (DEVICE_NAME_3, True))
 
-    def test_terminal_history_page_and_json(self):
+    def test_device_history_page_and_json(self):
         app = create_app(lookup, config=CONFIG)
         self.assertEqual(request(app, "/dashboard")[0], "200 OK")
         self.assertEqual(request(app, "/dashboard")[0], "200 OK")
-        status, body, _ = request(app, f"/terminals/{TERMINAL_1}")
+        status, body, _ = request(app, f"/devices/{DEVICE_NAME_1}/history")
         self.assertEqual(status, "200 OK")
-        self.assertIn(f"Device {TERMINAL_1} information.", body)
+        self.assertIn(f"Device {DEVICE_NAME_1} information.", body)
         self.assertIn("Lookup time (UTC)", body)
         self.assertIn("Last management update", body)
         self.assertIn("2026-01-02T00:00:00+00:00", body)
         self.assertIn("routes-agent-1", body)
         self.assertNotIn("Routes Test Restaurant", body)
 
-        status, body, _ = request(app, f"/terminals/{TERMINAL_1}?site={SITE_SLUG}")
+        status, body, _ = request(
+            app, f"/devices/{DEVICE_NAME_1}/history?site={SITE_SLUG}"
+        )
         self.assertEqual(status, "200 OK")
-        self.assertIn(f"Device {TERMINAL_1} information.", body)
-        status, body, _ = request(app, f"/terminals/{TERMINAL_1}?site=missing-site")
+        self.assertIn(f"Device {DEVICE_NAME_1} information.", body)
+        status, body, _ = request(
+            app, f"/devices/{DEVICE_NAME_1}/history?site=missing-site"
+        )
         self.assertEqual(status, "404 Not Found")
-        self.assertIn("Terminal not found", body)
+        self.assertIn("Device not found", body)
 
-        status, body, _ = request(app, f"/api/terminals/{TERMINAL_1}?site={SITE_SLUG}")
+        status, body, _ = request(app, f"/api/devices/{DEVICE_NAME_1}?site={SITE_SLUG}")
         self.assertEqual(status, "200 OK")
         data = json.loads(body)
-        self.assertEqual(data["terminal"], TERMINAL_1)
+        self.assertEqual(data["name"], DEVICE_NAME_1)
         self.assertEqual(data["last_management_update"], "2026-01-02T00:00:00+00:00")
 
         status, body, _ = request(
-            app, f"/api/terminals/{TERMINAL_1}/history?site={SITE_SLUG}"
+            app, f"/api/devices/{DEVICE_NAME_1}/history?site={SITE_SLUG}"
         )
         self.assertEqual(status, "200 OK")
         history = json.loads(body)
@@ -490,11 +496,44 @@ class RouteTest(unittest.TestCase):
             history[0]["last_management_update"], "2026-01-02T00:00:00+00:00"
         )
 
-        status, body, _ = request(
-            app, f"/api/terminals/Unknown Terminal?site={SITE_SLUG}"
-        )
+        status, body, _ = request(app, f"/api/devices/Unknown Device?site={SITE_SLUG}")
         self.assertEqual(status, "404 Not Found")
-        self.assertEqual(json.loads(body)["error"], "Terminal not found")
+        self.assertEqual(json.loads(body)["error"], "Device not found")
+
+    def test_legacy_terminal_paths_remain_compatible(self):
+        app = create_app(lookup, config=CONFIG)
+        self.assertEqual(request(app, "/dashboard")[0], "200 OK")
+
+        status, _, headers = request(
+            app, f"/terminals/{DEVICE_NAME_1}?site={SITE_SLUG}"
+        )
+        self.assertEqual(status, "303 See Other")
+        self.assertEqual(
+            headers[-1],
+            (
+                "Location",
+                f"/devices/{quote(DEVICE_NAME_1, safe='')}/history?site={SITE_SLUG}",
+            ),
+        )
+
+        status, body, _ = request(app, "/api/terminals")
+        self.assertEqual(status, "200 OK")
+        self.assertEqual(
+            [item["name"] for item in json.loads(body)],
+            [DEVICE_NAME_1, DEVICE_NAME_2],
+        )
+
+        status, body, _ = request(
+            app, f"/api/terminals/{DEVICE_NAME_1}?site={SITE_SLUG}"
+        )
+        self.assertEqual(status, "200 OK")
+        self.assertEqual(json.loads(body)["name"], DEVICE_NAME_1)
+
+        status, body, _ = request(
+            app, f"/api/terminals/{DEVICE_NAME_1}/history?site={SITE_SLUG}"
+        )
+        self.assertEqual(status, "200 OK")
+        self.assertGreaterEqual(len(json.loads(body)), 1)
 
     def test_history_json_is_limited_to_twenty_records(self):
         app = create_app(lookup, config=CONFIG)
@@ -515,7 +554,7 @@ class RouteTest(unittest.TestCase):
 
         status, body, _ = request(
             app,
-            f"/api/terminals/{TERMINAL_1}/history?site={SITE_SLUG}",
+            f"/api/devices/{DEVICE_NAME_1}/history?site={SITE_SLUG}",
         )
         self.assertEqual(status, "200 OK")
         self.assertEqual(len(json.loads(body)), 20)
@@ -556,18 +595,18 @@ class RouteTest(unittest.TestCase):
         app = create_app(partial_lookup, config=CONFIG)
         status, body, _ = request(app, "/dashboard")
         self.assertEqual(status, "200 OK")
-        self.assertNotIn(TERMINAL_1, body)
-        self.assertIn(TERMINAL_2, body)
+        self.assertNotIn(DEVICE_NAME_1, body)
+        self.assertIn(DEVICE_NAME_2, body)
 
-        status, body, _ = request(app, "/api/terminals")
+        status, body, _ = request(app, "/api/devices")
         self.assertEqual(status, "200 OK")
-        self.assertEqual([item["terminal"] for item in json.loads(body)], [TERMINAL_2])
+        self.assertEqual([item["name"] for item in json.loads(body)], [DEVICE_NAME_2])
 
-        status, body, _ = request(app, f"/api/terminals/{TERMINAL_1}?site={SITE_SLUG}")
+        status, body, _ = request(app, f"/api/devices/{DEVICE_NAME_1}?site={SITE_SLUG}")
         self.assertEqual(status, "404 Not Found")
-        self.assertEqual(json.loads(body)["error"], "Terminal not found")
+        self.assertEqual(json.loads(body)["error"], "Device not found")
 
-    def test_single_terminal_json_only_looks_up_and_records_that_terminal(self):
+    def test_single_device_json_only_looks_up_and_records_that_device(self):
         called = []
 
         def recording_lookup(device_id: str) -> Inventory:
@@ -578,14 +617,14 @@ class RouteTest(unittest.TestCase):
         before = self.observation_count(device_id)
 
         app = create_app(recording_lookup, config=CONFIG)
-        status, body, _ = request(app, f"/api/terminals/{TERMINAL_1}?site={SITE_SLUG}")
+        status, body, _ = request(app, f"/api/devices/{DEVICE_NAME_1}?site={SITE_SLUG}")
         self.assertEqual(status, "200 OK")
-        self.assertEqual(json.loads(body)["terminal"], TERMINAL_1)
+        self.assertEqual(json.loads(body)["name"], DEVICE_NAME_1)
         self.assertEqual(called, [DEVICE_ID_1])
 
         self.assertEqual(self.observation_count(device_id), before + 1)
 
-    def test_non_ascii_terminal_names_work_in_links_and_routes(self):
+    def test_non_ascii_device_names_work_in_links_and_routes(self):
         with psycopg.connect("") as conn:
             conn.execute(
                 """
@@ -593,27 +632,27 @@ class RouteTest(unittest.TestCase):
                     (site_id, mobivisor_device_id, name, monitored)
                 SELECT id, %s, %s, true FROM sites WHERE slug = %s
                 """,
-                (DEVICE_ID_4, TERMINAL_4, SITE_SLUG),
+                (DEVICE_ID_4, DEVICE_NAME_4, SITE_SLUG),
             )
 
         app = create_app(lookup, config=CONFIG)
         status, body, _ = request(app, "/dashboard")
         self.assertEqual(status, "200 OK")
-        self.assertIn(f'href="/terminals/{quote(TERMINAL_4, safe="")}"', body)
+        self.assertIn(f'href="/devices/{quote(DEVICE_NAME_4, safe="")}/history"', body)
 
-        status, body, _ = request(app, f"/terminals/{TERMINAL_4}")
+        status, body, _ = request(app, f"/devices/{DEVICE_NAME_4}/history")
         self.assertEqual(status, "200 OK")
-        self.assertIn(f"Device {TERMINAL_4} information.", body)
+        self.assertIn(f"Device {DEVICE_NAME_4} information.", body)
 
-        status, body, _ = request(app, f"/api/terminals/{TERMINAL_4}?site={SITE_SLUG}")
+        status, body, _ = request(app, f"/api/devices/{DEVICE_NAME_4}?site={SITE_SLUG}")
         self.assertEqual(status, "200 OK")
-        self.assertEqual(json.loads(body)["terminal"], TERMINAL_4)
+        self.assertEqual(json.loads(body)["name"], DEVICE_NAME_4)
 
     def test_error_pages_show_a_message_and_navigation(self):
         app = create_app(lookup, config=CONFIG)
         for path, expected in (
             ("/does-not-exist", "Page not found"),
-            ("/terminals/Unknown Terminal", "Terminal not found"),
+            ("/devices/Unknown Device/history", "Device not found"),
         ):
             with self.subTest(path=path):
                 status, body, _ = request(app, path)

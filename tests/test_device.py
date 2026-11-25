@@ -55,13 +55,13 @@ def observations():
         ).fetchall()
 
 
-class TerminalTest(unittest.TestCase):
+class DeviceTest(unittest.TestCase):
     def test_success_and_failure_paths(self):
-        status, body = request(create_app(config=DEMO_CONFIG), "/api/terminals")
+        status, body = request(create_app(config=DEMO_CONFIG), "/api/devices")
         self.assertEqual(status, "200 OK")
         data = json.loads(body)
         self.assertEqual(len(data), 1)
-        self.assertEqual(data[0]["terminal"], "Windows POS 1")
+        self.assertEqual(data[0]["name"], "Windows POS 1")
         self.assertEqual(data[0]["site"], "Demo Restaurant")
         self.assertIsNone(data[0]["device_reported_at"])
 
@@ -95,13 +95,13 @@ class TerminalTest(unittest.TestCase):
         ):
             with self.subTest(expected=expected):
                 status, _ = request(
-                    create_app(lookup, config=DEMO_CONFIG), "/api/terminals"
+                    create_app(lookup, config=DEMO_CONFIG), "/api/devices"
                 )
                 self.assertEqual(status, expected)
                 self.assertEqual(observations(), before)
 
         status, _ = request(
-            create_app(config=DEMO_CONFIG), "/api/terminals", method="POST"
+            create_app(config=DEMO_CONFIG), "/api/devices", method="POST"
         )
         self.assertEqual(status, "405 Method Not Allowed")
         self.assertEqual(observations(), before)
@@ -113,7 +113,7 @@ class TerminalTest(unittest.TestCase):
             self.assertEqual(device_id, "demo-pos-1")
             return Inventory("Windows 10", None, "test_adapter", report_time)
 
-        status, body = request(create_app(lookup, config=DEMO_CONFIG), "/api/terminals")
+        status, body = request(create_app(lookup, config=DEMO_CONFIG), "/api/devices")
         self.assertEqual(status, "200 OK")
         data = json.loads(body)
         self.assertEqual(len(data), 1)

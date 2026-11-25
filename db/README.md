@@ -1,7 +1,7 @@
 # Database
 
-Use PostgreSQL for sites, terminals and historical device observations. Each
-terminal belongs to a site and maps to one MobiVisor device ID within the
+Use PostgreSQL for sites, devices and historical device observations. Each
+device belongs to a site and maps to one MobiVisor device ID within the
 demonstrator's configured MobiVisor deployment.
 
 The integration API supplies `observed_at` as the time it fetched the data.
