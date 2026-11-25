@@ -32,17 +32,17 @@ declared in `pyproject.toml`.
 
 This project uses a dedicated `homepot_mobivisor` database and
 `homepot_mobivisor_user` role. Prefix database commands with
-`scripts/with-project-db.sh` so settings from HOMEPOT Client or other local
+`scripts/with_project_db.sh` so settings from HOMEPOT Client or other local
 PostgreSQL work cannot leak in. From the repository root:
 
 ```sh
-sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_initial.sql
-sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/002_last_management_update.sql
-sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/003_users.sql
-sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/seed/demo.sql
-sh scripts/with-project-db.sh python tools/add_user.py operator@example.com
+sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_initial.sql
+sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/002_last_management_update.sql
+sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/003_users.sql
+sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/seed/demo.sql
+sh scripts/with_project_db.sh python tools/add_user.py operator@example.com
 export HOMEPOT_SESSION_SECRET="$(openssl rand -hex 32)"
-sh scripts/with-project-db.sh python -m homepot.mobivisor.app
+sh scripts/with_project_db.sh python -m homepot.mobivisor.app
 ```
 
 The user helper prompts for a password without echoing it and stores only a
@@ -89,8 +89,8 @@ and `SameSite=Lax`, with `Secure` added automatically for HTTPS requests.
 After the database setup above, apply the schema smoke test and run the suite:
 
 ```sh
-sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/tests/initial_schema.sql
-sh scripts/with-project-db.sh python -m unittest discover -s tests
+sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/tests/initial_schema.sql
+sh scripts/with_project_db.sh python -m unittest discover -s tests
 ```
 
 The tests are integration tests: they write observations to this project's

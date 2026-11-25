@@ -1,7 +1,9 @@
 # Contributing
 
 Create a feature branch from `main` and open a pull request for review. Python
-tooling lives in `tools/`; shell helpers live in `scripts/`.
+tooling lives in `tools/`; shell helpers live in `scripts/`. Use snake_case
+filenames in both directories, for example `add_user.py` and
+`with_project_db.sh`.
 
 ## Run checks before pushing
 
@@ -31,7 +33,7 @@ then runs the PostgreSQL and application tests.
 
 ## Run integration tests locally
 
-Use `scripts/with-project-db.sh` for database commands so this project never
+Use `scripts/with_project_db.sh` for database commands so this project never
 inherits connection settings from HOMEPOT Client or other local work. The
 wrapper pins `PGUSER` and `PGDATABASE` to the dedicated role and database for
 this repository and clears other `PG*` variables.
@@ -44,12 +46,12 @@ previously stored rows, so use a fresh database and do not run them in
 parallel against the same one.
 
 ```sh
-sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_initial.sql
-sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/002_last_management_update.sql
-sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/003_users.sql
-sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/tests/initial_schema.sql
-sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/seed/demo.sql
-sh scripts/with-project-db.sh python -m unittest discover -s tests
+sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_initial.sql
+sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/002_last_management_update.sql
+sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/003_users.sql
+sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/tests/initial_schema.sql
+sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/seed/demo.sql
+sh scripts/with_project_db.sh python -m unittest discover -s tests
 ```
 
 The defaults are `homepot_mobivisor_user` and `homepot_mobivisor`. Override
