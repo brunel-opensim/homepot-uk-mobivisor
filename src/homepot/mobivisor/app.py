@@ -360,10 +360,10 @@ def render_device_history(
         source = escape(item["source"])
         rows.append(
             "<tr>"
-            f'<td><time datetime="{observed_at}">{observed_at}</time></td>'
-            f"<td>{management_update}</td>"
             f"<td>{environment}</td><td>{model}</td>"
             f"<td>{os_value}</td><td>{version}</td>"
+            f"<td>{management_update}</td>"
+            f'<td><time datetime="{observed_at}">{observed_at}</time></td>'
             f"<td>{source}</td></tr>"
         )
     body = (
@@ -379,9 +379,10 @@ def render_device_history(
 {PAGE_STYLE}
 <main>{navigation(csrf)}
 <p>Device {device} information.</p>
-<table><thead><tr><th>Lookup time (UTC)</th>
-<th>Last management update</th><th>Environment</th><th>Model</th>
-<th>Operating system</th><th>Agent version</th><th>Source</th></tr></thead>
+<table><thead><tr><th>Environment</th><th>Model</th>
+<th>Operating system</th><th>Agent version</th>
+<th>Last management update</th><th>Lookup time (UTC)</th>
+<th>Source</th></tr></thead>
 <tbody>{body}</tbody></table></main></html>"""
 
 
