@@ -41,7 +41,8 @@ class SessionTest(unittest.TestCase):
 
     def test_tampered_and_expired_sessions_are_rejected(self):
         cookie = create_session(42, self.SECRET, max_age=60)
-        self.assertIsNone(read_session(cookie[:-1] + "0", self.SECRET))
+        tampered = cookie[:-1] + ("1" if cookie.endswith("0") else "0")
+        self.assertIsNone(read_session(tampered, self.SECRET))
         expired = create_session(42, self.SECRET, max_age=-1)
         self.assertIsNone(read_session(expired, self.SECRET))
 
