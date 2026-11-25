@@ -16,7 +16,7 @@ if [ -n "${HOMEPOT_MOBIVISOR_PGPASSWORD:-}" ]; then
 fi
 
 if [ "$#" -eq 0 ]; then
-    echo "Usage: scripts/with-project-db.sh <command> [args...]" >&2
+    echo "Usage: scripts/with_project_db.sh <command> [args...]" >&2
     exit 2
 fi
 
