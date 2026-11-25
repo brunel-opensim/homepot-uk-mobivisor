@@ -9,9 +9,9 @@ controls exist. The app resolves the monitored terminals for a configured site,
 calls either the synthetic provider or the MobiVisor HTTP adapter, records an
 observation, and renders a dashboard with per-terminal history and JSON
 endpoints. The Discover page lists devices from MobiVisor's `GET /devices` and
-lets an operator add or remove them from the local dashboard. Live API access
-still needs verification from the UK server; MobiVisor action submission,
-operator authentication and AI features are deferred in the
+lets an operator add or remove them from the local dashboard. Operator login is
+now required for every route. Live API access still needs verification from the
+UK server; MobiVisor action submission and AI features are deferred in the
 [roadmap](roadmap.md).
 
 ## Read-only lookup (current scope)
@@ -41,6 +41,8 @@ sequenceDiagram
 
 | Route | Responsibility |
 | --- | --- |
+| `GET /login`, `POST /login` | Operator login-only page and credential check. |
+| `POST /logout` | Clear the signed session cookie. |
 | `GET /` | Dashboard of monitored terminals for the configured site. |
 | `GET /discover` | MobiVisor device list with Add/Mapped actions. |
 | `GET /terminals/{terminal}` | HTML observation history for one terminal. |
@@ -52,8 +54,10 @@ sequenceDiagram
 | `POST /devices/remove` | Set `monitored = false`; history is preserved. |
 
 Add and remove change only the local `devices.monitored` column. They do not
-call MobiVisor and are currently unauthenticated, so the app is intended for
-loopback use until operator authentication is added.
+call MobiVisor. Operators are provisioned manually and sign in with email and
+password; the resulting HMAC-signed cookie and a per-form CSRF token protect
+all dashboard, discovery, history and JSON routes. Keep the service on loopback
+unless HTTPS is configured.
 
 The app records `observed_at` (UK API fetch time) separately from
 `device_reported_at` (a provider-supplied device report time, when confirmed)
@@ -75,8 +79,8 @@ remaining contract questions. The
 
 ## Deferred design
 
-MobiVisor action submission, outcome recording, operator authentication and
-further site scoping are not part of the minimised deployment. The sequence
+MobiVisor action submission, outcome recording and further site scoping are not
+part of the minimised deployment. The sequence
 below is a future target, contingent on Dealdio confirming a supported action
 and result contract. Local add/remove of devices is not a MobiVisor action.
 

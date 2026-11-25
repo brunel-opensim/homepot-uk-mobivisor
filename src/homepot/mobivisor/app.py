@@ -4,12 +4,20 @@ import json
 import logging
 from datetime import UTC, datetime
 from html import escape
+from http.cookies import CookieError, SimpleCookie
 from urllib.parse import parse_qs, quote
 from wsgiref.simple_server import make_server
 
 import psycopg
 
-from .config import Config, load_config
+from .auth import (
+    authenticate,
+    create_session,
+    csrf_token,
+    read_session,
+    validate_csrf,
+)
+from .config import Config, ConfigError, load_config
 from .logging_config import configure_logging
 from .provider import (
     DeviceMissing,
@@ -23,6 +31,9 @@ from .provider import (
 )
 
 logger = logging.getLogger("homepot.mobivisor.app")
+
+SESSION_COOKIE_NAME = "homepot_session"
+LOGIN_CSRF_MAX_AGE = 10 * 60
 
 
 class SiteMissing(Exception):
@@ -43,6 +54,38 @@ def read_form(environ) -> dict[str, list[str]]:
     except (TypeError, ValueError, UnicodeDecodeError) as exc:
         raise BadRequest(str(exc)) from exc
     return parse_qs(raw_body)
+
+
+def read_cookies(environ) -> dict[str, str]:
+    """Read request cookies without exposing malformed cookie values."""
+    cookie = SimpleCookie()
+    try:
+        cookie.load(environ.get("HTTP_COOKIE", ""))
+    except CookieError:
+        return {}
+    return {name: morsel.value for name, morsel in cookie.items()}
+
+
+def session_cookie_header(value: str, max_age: int, secure: bool) -> str:
+    """Build the operator session cookie with browser-side protections."""
+    parts = [
+        f"{SESSION_COOKIE_NAME}={value}",
+        "Path=/",
+        "HttpOnly",
+        "SameSite=Lax",
+        f"Max-Age={max_age}",
+    ]
+    if secure:
+        parts.append("Secure")
+    return "; ".join(parts)
+
+
+def redirect_response(start_response, location: str, cookies: list[str] | None = None):
+    headers = [("Cache-Control", "no-store")]
+    headers.extend(("Set-Cookie", value) for value in cookies or [])
+    headers.append(("Location", location))
+    start_response("303 See Other", headers)
+    return [b""]
 
 
 def observe_site(
@@ -223,21 +266,64 @@ tbody tr:hover { background: #f8fafc; }
 th { font-weight: 600; background: #e2e8f0; }
 nav { margin-bottom: 1rem; }
 nav a { margin-right: .75rem; }
+nav form { display: inline; margin: 0; }
+nav button { background: none; border: 0; color: #1d4ed8; cursor: pointer;
+             font: inherit; padding: 0; text-decoration: underline; }
+label { display: block; margin-top: .75rem; }
+input[type="email"], input[type="password"] { width: min(100%, 24rem);
+        padding: .5rem; box-sizing: border-box; }
+form button { margin-top: 1rem; cursor: pointer; }
 </style>"""
 
 
-def render_error(message: str) -> str:
+def csrf_input(token: str) -> str:
+    return f'<input type="hidden" name="csrf_token" value="{escape(token)}">'
+
+
+def navigation(csrf: str = "") -> str:
+    links = '<a href="/">Dashboard</a> | <a href="/discover">Discover</a>'
+    if csrf:
+        links += (
+            ' | <form method="post" action="/logout" style="display:inline">'
+            f"{csrf_input(csrf)}"
+            '<button type="submit">Log out</button></form>'
+        )
+    return f"<nav>{links}</nav>"
+
+
+def render_login(token: str, message: str = "") -> str:
+    notice = f"<p>{escape(message)}</p>" if message else ""
+    return f"""<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in | HOMEPOT UK</title>
+{PAGE_STYLE}
+<main><h1>HOMEPOT UK</h1>
+<p>Log in to view monitored terminals and device discovery.</p>
+{notice}
+<form method="post" action="/login">
+{csrf_input(token)}
+<label>Email address <input type="email" name="email" required
+autocomplete="username"></label>
+<label>Password <input type="password" name="password" required
+autocomplete="current-password"></label>
+<button type="submit">Log in</button>
+</form></main></html>"""
+
+
+def render_error(message: str, csrf: str = "") -> str:
     text = escape(message or "Request failed")
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HOMEPOT UK</title>
 {PAGE_STYLE}
-<main><nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
-<p>{text}</p></main></html>"""
+<main>{navigation(csrf)}<p>{text}</p></main></html>"""
 
 
-def render_terminal(site_name: str, terminal_name: str, history: list[dict]) -> str:
+def render_terminal(
+    site_name: str, terminal_name: str, history: list[dict], csrf: str = ""
+) -> str:
     rows = []
     for item in history:
         os_value = escape(item["operating_system"] or "Unknown")
@@ -264,7 +350,7 @@ def render_terminal(site_name: str, terminal_name: str, history: list[dict]) -> 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{terminal} history | HOMEPOT UK</title>
 {PAGE_STYLE}
-<main><nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
+<main>{navigation(csrf)}
 <p>Device {terminal} information.</p>
 <table><thead><tr><th>Lookup time (UTC)</th><th>Last check-in</th>
 <th>Last management update</th><th>Operating system</th>
@@ -272,7 +358,7 @@ def render_terminal(site_name: str, terminal_name: str, history: list[dict]) -> 
 <tbody>{body}</tbody></table></main></html>"""
 
 
-def render_discovery(devices: list[dict], site_slug: str) -> str:
+def render_discovery(devices: list[dict], site_slug: str, csrf: str = "") -> str:
     rows = []
     for device in devices:
         device_id = escape(str(device.get("device_id") or "Unknown"))
@@ -293,6 +379,7 @@ def render_discovery(devices: list[dict], site_slug: str) -> str:
                 f'value="{escape(raw_device_id)}">'
                 f'<input type="hidden" name="name" value="{escape(raw_name)}">'
                 f'<input type="hidden" name="site" value="{escape(site_slug)}">'
+                f"{csrf_input(csrf)}"
                 f'<button type="submit">Add</button></form>'
             )
         rows.append(
@@ -309,7 +396,7 @@ def render_discovery(devices: list[dict], site_slug: str) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Device discovery | HOMEPOT UK</title>
 {PAGE_STYLE}
-<main><nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
+<main>{navigation(csrf)}
 <p>Devices reported by MobiVisor. Mapped devices are shown on
 the dashboard.</p>
 <table><thead><tr><th>Device ID</th><th>Name</th><th>User</th><th>Environment</th>
@@ -318,7 +405,9 @@ the dashboard.</p>
 <tbody>{body}</tbody></table></main></html>"""
 
 
-def render_site(site_name: str, observations: list[dict], site_slug: str = "") -> str:
+def render_site(
+    site_name: str, observations: list[dict], site_slug: str = "", csrf: str = ""
+) -> str:
     rows = []
     for observation in observations:
         terminal = escape(observation["terminal"])
@@ -350,6 +439,7 @@ def render_site(site_name: str, observations: list[dict], site_slug: str = "") -
         remove_form = (
             f'<form method="post" action="/devices/remove" style="display:inline">'
             f'<input type="hidden" name="db_id" value="{observation["device_db_id"]}">'
+            f"{csrf_input(csrf)}"
             f'<button type="submit">Remove</button></form>'
         )
         rows.append(
@@ -369,7 +459,7 @@ def render_site(site_name: str, observations: list[dict], site_slug: str = "") -
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{site} | HOMEPOT UK</title>
 {PAGE_STYLE}
-<main><nav><a href="/">Dashboard</a> | <a href="/discover">Discover</a></nav>
+<main>{navigation(csrf)}
 <p>Monitored terminals reported by MobiVisor. Add devices from Discover
 to monitor them here.</p>
 <table><thead><tr><th>Terminal</th><th>Operating system</th><th>Agent version</th>
@@ -428,6 +518,10 @@ def discover_devices(config: Config):
 
 def create_app(lookup: DeviceProvider | None = None, config: Config | None = None):
     config = config if config is not None else load_config()
+    session_secret = config.session_secret
+    if not session_secret or len(session_secret) < 32:
+        raise ConfigError("HOMEPOT_SESSION_SECRET must be at least 32 characters")
+    secret: str = session_secret
     configure_logging(config.log_dir, console=False)
     if lookup is None:
         if config.mobivisor_base_url and config.mobivisor_token:
@@ -447,6 +541,103 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
         path = environ["PATH_INFO"]
         method = environ["REQUEST_METHOD"]
         query = parse_qs(environ.get("QUERY_STRING", ""))
+        secure = environ.get("wsgi.url_scheme") == "https"
+        cookies = read_cookies(environ)
+        raw_session = cookies.get(SESSION_COOKIE_NAME, "")
+        user_id = read_session(raw_session, secret)
+
+        def html_response(status, body, response_cookies=None, extra_headers=None):
+            headers = [
+                ("Content-Type", "text/html; charset=utf-8"),
+                ("Cache-Control", "no-store"),
+            ]
+            headers.extend(("Set-Cookie", value) for value in response_cookies or [])
+            headers.extend(extra_headers or [])
+            start_response(status, headers)
+            return [body.encode("utf-8")]
+
+        def login_problem(status, message):
+            value = create_session(0, secret, LOGIN_CSRF_MAX_AGE)
+            cookie = session_cookie_header(value, LOGIN_CSRF_MAX_AGE, secure)
+            return html_response(
+                status, render_login(csrf_token(value, secret), message), [cookie]
+            )
+
+        if path == "/login":
+            if user_id:
+                return redirect_response(start_response, "/")
+            if method == "GET":
+                value = create_session(0, secret, LOGIN_CSRF_MAX_AGE)
+                cookie = session_cookie_header(value, LOGIN_CSRF_MAX_AGE, secure)
+                return html_response(
+                    "200 OK", render_login(csrf_token(value, secret)), [cookie]
+                )
+            if method != "POST":
+                return html_response(
+                    "405 Method Not Allowed",
+                    render_error("Use GET or POST"),
+                    extra_headers=[("Allow", "GET, POST")],
+                )
+            try:
+                form = read_form(environ)
+            except BadRequest:
+                return login_problem("400 Bad Request", "Bad request")
+            supplied = form.get("csrf_token", [""])[0]
+            if read_session(raw_session, secret) != 0 or not validate_csrf(
+                supplied, secret, raw_session
+            ):
+                return login_problem("403 Forbidden", "Invalid login request")
+            try:
+                authenticated = authenticate(
+                    form.get("email", [""])[0], form.get("password", [""])[0]
+                )
+            except psycopg.Error:
+                logger.exception("Login database unavailable")
+                return login_problem(
+                    "503 Service Unavailable", "Login temporarily unavailable"
+                )
+            if authenticated is None:
+                logger.warning("Failed operator login")
+                return login_problem("401 Unauthorized", "Invalid email or password")
+            value = create_session(authenticated, secret, config.session_max_age)
+            cookie = session_cookie_header(value, config.session_max_age, secure)
+            return redirect_response(start_response, "/", [cookie])
+
+        if path == "/logout":
+            if method != "POST":
+                return html_response(
+                    "405 Method Not Allowed",
+                    render_error("Use POST"),
+                    extra_headers=[("Allow", "POST")],
+                )
+            if not user_id:
+                return redirect_response(start_response, "/login")
+            try:
+                form = read_form(environ)
+            except BadRequest:
+                status, message = "400 Bad Request", "Bad request"
+            else:
+                if not validate_csrf(
+                    form.get("csrf_token", [""])[0], secret, raw_session
+                ):
+                    status, message = "403 Forbidden", "Invalid CSRF token"
+                else:
+                    expired = session_cookie_header("", 0, secure)
+                    return redirect_response(start_response, "/login", [expired])
+            csrf = csrf_token(raw_session, secret)
+            return html_response(status, render_error(message, csrf))
+
+        if not user_id:
+            if path.startswith("/api/"):
+                headers = [
+                    ("Content-Type", "application/json"),
+                    ("Cache-Control", "no-store"),
+                ]
+                start_response("401 Unauthorized", headers)
+                return [json.dumps({"error": "Log in required"}).encode()]
+            return redirect_response(start_response, "/login")
+
+        csrf = csrf_token(raw_session, secret)
         status = "200 OK"
         site_name = None
         observations = None
@@ -457,19 +648,26 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
             except BadRequest:
                 status, message = "400 Bad Request", "Bad request"
             else:
-                site_slug = form.get("site", [config.site_slug])[0]
-                device_id = form.get("device_id", [""])[0]
-                name = form.get("name", [device_id])[0]
-                try:
-                    add_device(site_slug, device_id, name)
-                except SiteMissing:
-                    status, message = "404 Not Found", "Site not found"
-                except psycopg.Error:
-                    logger.exception("Database unavailable")
-                    status, message = "503 Service Unavailable", "Database unavailable"
+                if not validate_csrf(
+                    form.get("csrf_token", [""])[0], secret, raw_session
+                ):
+                    status, message = "403 Forbidden", "Invalid CSRF token"
                 else:
-                    start_response("303 See Other", [("Location", "/discover")])
-                    return [b""]
+                    site_slug = form.get("site", [config.site_slug])[0]
+                    device_id = form.get("device_id", [""])[0]
+                    name = form.get("name", [device_id])[0]
+                    try:
+                        add_device(site_slug, device_id, name)
+                    except SiteMissing:
+                        status, message = "404 Not Found", "Site not found"
+                    except psycopg.Error:
+                        logger.exception("Database unavailable")
+                        status, message = (
+                            "503 Service Unavailable",
+                            "Database unavailable",
+                        )
+                    else:
+                        return redirect_response(start_response, "/discover")
         elif path == "/devices/remove" and method == "POST":
             try:
                 form = read_form(environ)
@@ -477,14 +675,21 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
             except (BadRequest, ValueError):
                 status, message = "400 Bad Request", "Bad request"
             else:
-                try:
-                    remove_device(db_id)
-                except psycopg.Error:
-                    logger.exception("Database unavailable")
-                    status, message = "503 Service Unavailable", "Database unavailable"
+                if not validate_csrf(
+                    form.get("csrf_token", [""])[0], secret, raw_session
+                ):
+                    status, message = "403 Forbidden", "Invalid CSRF token"
                 else:
-                    start_response("303 See Other", [("Location", "/")])
-                    return [b""]
+                    try:
+                        remove_device(db_id)
+                    except psycopg.Error:
+                        logger.exception("Database unavailable")
+                        status, message = (
+                            "503 Service Unavailable",
+                            "Database unavailable",
+                        )
+                    else:
+                        return redirect_response(start_response, "/")
         elif method != "GET":
             status, message = "405 Method Not Allowed", "Use GET"
         elif path.startswith("/api/terminals/") and path.endswith("/history"):
@@ -633,28 +838,28 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
         elif path == "/discover":
             content_type = "text/html; charset=utf-8"
             body = (
-                render_discovery(observations, config.site_slug)
+                render_discovery(observations, config.site_slug, csrf)
                 if observations is not None
-                else render_error(message)
+                else render_error(message, csrf)
             )
         elif path.startswith("/terminals/"):
             content_type = "text/html; charset=utf-8"
             terminal_name = path[len("/terminals/") :]
             body = (
                 render_terminal(
-                    site_name or config.site_slug, terminal_name, observations
+                    site_name or config.site_slug, terminal_name, observations, csrf
                 )
                 if observations is not None
-                else render_error(message)
+                else render_error(message, csrf)
             )
         elif observations is not None:
             content_type = "text/html; charset=utf-8"
             body = render_site(
-                site_name or config.site_slug, observations, config.site_slug
+                site_name or config.site_slug, observations, config.site_slug, csrf
             )
         else:
             content_type = "text/html; charset=utf-8"
-            body = render_error(message)
+            body = render_error(message, csrf)
         logger.info("%s %s -> %s", method, path, status)
         headers = [("Content-Type", content_type), ("Cache-Control", "no-store")]
         if status.startswith("405"):
