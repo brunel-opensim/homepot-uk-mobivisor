@@ -15,6 +15,7 @@ The goal of the minimised demonstrator is to read enrolled Windows POS terminal 
 | Terminal history | Complete | [PR #23](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/23) added per-terminal history pages and JSON. |
 | Discovery and local add/remove | Complete locally | [PR #25](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/25) added discovery; add/remove followed in PR #28–30, with `monitored` filtering in PR #40–41. |
 | Management update timestamp | Complete | [PR #24](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/24) surfaced `last_management_update` from `updatedAt`. |
+| Operator login | Complete | [PR #61](https://github.com/brunel-opensim/homepot-uk-mobivisor/pull/61) added the login-only page, signed sessions and CSRF tokens. |
 | Read-only deployment | Pending | Needs authorised lookup from the UK server. |
 
 Update this table when a milestone changes state. Link the implementation PR and
@@ -31,6 +32,9 @@ test evidence, and record the open dependency for blocked work.
 - `/terminals/{terminal}` and `GET /api/terminals/{terminal}/history` show
   stored observations. `GET /api/terminals/{terminal}` returns one terminal's
   inventory, and `GET /api/discover` returns the device list as JSON.
+- Operator login is required for all routes. Users are added manually with
+  `scripts/add_user.py`; passwords are stored as PBKDF2 hashes and sessions use
+  a signed cookie plus CSRF-protected forms.
 - CI covers a successful lookup, a missing terminal, an unavailable provider,
   invalid responses and an unknown device report time. Coverage for the newer
   discovery, add/remove and history routes is still being added.
@@ -64,8 +68,8 @@ from the UK server.
 
 ## Known limitations before deployment
 
-- Add/remove routes are unauthenticated and accept caller-supplied values; keep
-  the service on loopback until operator authentication is added.
+- Add/remove routes still accept caller-supplied values from an authenticated
+  operator; keep the service on loopback unless HTTPS is configured.
 - Device IDs are displayed in the local Discover page for mapping.
 - Malformed POST bodies and some provider error statuses still return imprecise
   HTTP errors. Fix these before exposing the API beyond loopback.
@@ -79,9 +83,9 @@ Not needed for the minimised read-only demonstrator:
   result contract. An audited action path and outcome records would follow.
 - **AI-assisted status and action proposals** — depends on the read-only flow
   and a verified manual action, plus evidence and approval gates.
-- **Deployment hardening** — operator authentication, site scoping, rollback
-  documentation and TimescaleDB/retention decisions were previously proposed.
-  Add them only if the demonstration environment requires them.
+- **Deployment hardening** — site scoping, rollback documentation and
+  TimescaleDB/retention decisions were previously proposed. Add them only if
+  the demonstration environment requires them.
 
 ## Storage and delivery decisions
 

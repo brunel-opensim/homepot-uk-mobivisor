@@ -1,4 +1,5 @@
 import json
+import re
 import unittest
 from datetime import UTC, datetime
 from io import BytesIO
@@ -9,7 +10,13 @@ from wsgiref.util import setup_testing_defaults
 
 import psycopg
 
-from homepot.mobivisor.app import create_app
+from homepot.mobivisor.app import SESSION_COOKIE_NAME, create_app
+from homepot.mobivisor.auth import (
+    create_session,
+    csrf_token,
+    hash_password,
+    read_session,
+)
 from homepot.mobivisor.config import Config
 from homepot.mobivisor.provider import DeviceMissing, Inventory, ProviderUnavailable
 
@@ -25,16 +32,25 @@ TERMINAL_3 = "Route Terminal 3"
 TERMINAL_4 = "Café Terminal"
 ALL_DEVICE_IDS = (DEVICE_ID_1, DEVICE_ID_2, DEVICE_ID_3, DEVICE_ID_4)
 
-CONFIG = Config(site_slug=SITE_SLUG, log_dir=Path("logs"))
+SESSION_SECRET = "test-session-secret-with-at-least-thirty-two-chars"
+TEST_EMAIL = "routes-test@example.com"
+TEST_PASSWORD = "routes-test-password"
+LOGIN_EMAIL = "login-test@example.com"
+AUTH_SESSION = ""
+
+CONFIG = Config(
+    site_slug=SITE_SLUG, log_dir=Path("logs"), session_secret=SESSION_SECRET
+)
 LIVE_CONFIG = Config(
     site_slug=SITE_SLUG,
     log_dir=Path("logs"),
     mobivisor_base_url="https://example.invalid",
     mobivisor_token="test-token",
+    session_secret=SESSION_SECRET,
 )
 
 
-def request(app, path, method="GET", body=b"", environ_overrides=None):
+def request(app, path, method="GET", body=b"", environ_overrides=None, auth=True):
     if "?" in path:
         path, query = path.split("?", 1)
     else:
@@ -48,6 +64,8 @@ def request(app, path, method="GET", body=b"", environ_overrides=None):
         CONTENT_LENGTH=str(len(body)),
         **{"wsgi.input": BytesIO(body)},
     )
+    if auth:
+        environ["HTTP_COOKIE"] = f"{SESSION_COOKIE_NAME}={AUTH_SESSION}"
     if environ_overrides:
         environ.update(environ_overrides)
     result: dict[str, object] = {}
@@ -60,12 +78,42 @@ def request(app, path, method="GET", body=b"", environ_overrides=None):
     return result["status"], response, result["headers"]
 
 
-def post_form(app, path, form):
+def post_form(app, path, form, auth=True):
+    if auth:
+        form = {**form, "csrf_token": csrf_token(AUTH_SESSION, SESSION_SECRET)}
     return request(
         app,
         path,
         method="POST",
         body=urlencode(form).encode(),
+        auth=auth,
+    )
+
+
+def first_session_cookie(headers):
+    for name, value in headers:
+        if name == "Set-Cookie" and value.startswith(f"{SESSION_COOKIE_NAME}="):
+            return value.split(";", 1)[0]
+    raise AssertionError("session cookie not set")
+
+
+def login_form_token(body):
+    match = re.search(r'name="csrf_token" value="([^"]+)"', body)
+    if match is None:
+        raise AssertionError("login CSRF token not rendered")
+    return match.group(1)
+
+
+def login_request(app, csrf, cookie, password=TEST_PASSWORD):
+    return request(
+        app,
+        "/login",
+        method="POST",
+        body=urlencode(
+            {"email": LOGIN_EMAIL, "password": password, "csrf_token": csrf}
+        ).encode(),
+        environ_overrides={"HTTP_COOKIE": cookie},
+        auth=False,
     )
 
 
@@ -111,7 +159,119 @@ def discovered_devices():
     ]
 
 
+class LoginTest(unittest.TestCase):
+    user_id: int
+
+    @classmethod
+    def setUpClass(cls):
+        with psycopg.connect("") as conn:
+            conn.execute(
+                """
+                INSERT INTO users (email, password_hash) VALUES (%s, %s)
+                ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash
+                """,
+                (LOGIN_EMAIL, hash_password(TEST_PASSWORD)),
+            )
+            row = conn.execute(
+                "SELECT id FROM users WHERE email = %s", (LOGIN_EMAIL,)
+            ).fetchone()
+            assert row is not None
+            cls.user_id = row[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        with psycopg.connect("") as conn:
+            conn.execute("DELETE FROM users WHERE email = %s", (LOGIN_EMAIL,))
+
+    def login_page(self, app):
+        status, body, headers = request(app, "/login", auth=False)
+        self.assertEqual(status, "200 OK")
+        self.assertIn('action="/login"', body)
+        self.assertNotIn('action="/register"', body)
+        return login_form_token(body), first_session_cookie(headers)
+
+    def authenticate_test_user(self, app):
+        csrf, cookie = self.login_page(app)
+        status, _, headers = login_request(app, csrf, cookie)
+        self.assertEqual(status, "303 See Other")
+        self.assertEqual(headers[-1], ("Location", "/"))
+        session_cookie = first_session_cookie(headers)
+        return session_cookie, session_cookie.split("=", 1)[1]
+
+    def test_login_sets_signed_session_and_logout_clears_it(self):
+        app = create_app(lookup, config=CONFIG)
+        session_cookie, session_value = self.authenticate_test_user(app)
+        self.assertEqual(read_session(session_value, SESSION_SECRET), self.user_id)
+
+        status, _, headers = request(
+            app,
+            "/logout",
+            method="POST",
+            body=urlencode(
+                {"csrf_token": csrf_token(session_value, SESSION_SECRET)}
+            ).encode(),
+            environ_overrides={"HTTP_COOKIE": session_cookie},
+            auth=False,
+        )
+        self.assertEqual(status, "303 See Other")
+        self.assertEqual(headers[-1], ("Location", "/login"))
+        self.assertTrue(
+            any("Max-Age=0" in value for _, value in headers if isinstance(value, str))
+        )
+
+    def test_bad_credentials_and_csrf_are_rejected(self):
+        app = create_app(lookup, config=CONFIG)
+        csrf, cookie = self.login_page(app)
+        status, body, _ = login_request(app, csrf, cookie, password="wrong-password")
+        self.assertEqual(status, "401 Unauthorized")
+        self.assertIn("Invalid email or password", body)
+
+        csrf, cookie = self.login_page(app)
+        status, body, _ = login_request(app, "bad-token", cookie)
+        self.assertEqual(status, "403 Forbidden")
+        self.assertIn("Invalid login request", body)
+
+    def test_protected_routes_require_login(self):
+        app = create_app(lookup, config=CONFIG)
+        status, _, headers = request(app, "/", auth=False)
+        self.assertEqual(status, "303 See Other")
+        self.assertEqual(headers[-1], ("Location", "/login"))
+
+        status, body, _ = request(app, "/api/terminals", auth=False)
+        self.assertEqual(status, "401 Unauthorized")
+        self.assertEqual(json.loads(body)["error"], "Log in required")
+
+        session_cookie, _ = self.authenticate_test_user(app)
+        status, _, _ = request(
+            app,
+            "/devices",
+            method="POST",
+            body=urlencode({"device_id": "x"}).encode(),
+            environ_overrides={"HTTP_COOKIE": session_cookie},
+            auth=False,
+        )
+        self.assertEqual(status, "403 Forbidden")
+
+
 class RouteTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        global AUTH_SESSION
+        with psycopg.connect("") as conn:
+            conn.execute(
+                """
+                INSERT INTO users (email, password_hash) VALUES (%s, %s)
+                ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash
+                """,
+                (TEST_EMAIL, hash_password(TEST_PASSWORD)),
+            )
+            row = conn.execute(
+                "SELECT id FROM users WHERE email = %s", (TEST_EMAIL,)
+            ).fetchone()
+            assert row is not None
+            user_id = row[0]
+        AUTH_SESSION = create_session(user_id, SESSION_SECRET)
+
     def setUp(self):
         with psycopg.connect("") as conn:
             conn.execute(
@@ -160,6 +320,7 @@ class RouteTest(unittest.TestCase):
                 (list(ALL_DEVICE_IDS),),
             )
             conn.execute("DELETE FROM sites WHERE slug = %s", (SITE_SLUG,))
+            conn.execute("DELETE FROM users WHERE email = %s", (TEST_EMAIL,))
 
     def device_state(self, device_id):
         with psycopg.connect("") as conn:
@@ -359,7 +520,6 @@ class RouteTest(unittest.TestCase):
             ("/devices", b"", {"CONTENT_LENGTH": "not-a-number"}),
             ("/devices", b"", {"CONTENT_LENGTH": "-1"}),
             ("/devices", b"\xff\xfe", None),
-            ("/devices/remove", b"db_id=not-an-int", None),
             ("/devices/remove", b"\xff\xfe", None),
         )
         for path, body, overrides in cases:
@@ -372,6 +532,8 @@ class RouteTest(unittest.TestCase):
                     environ_overrides=overrides,
                 )
                 self.assertEqual(status, "400 Bad Request")
+        status, _, _ = post_form(app, "/devices/remove", {"db_id": "not-an-int"})
+        self.assertEqual(status, "400 Bad Request")
 
     def test_one_missing_device_does_not_fail_the_whole_site(self):
         def partial_lookup(device_id: str) -> Inventory:

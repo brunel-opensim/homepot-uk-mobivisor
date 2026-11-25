@@ -17,9 +17,11 @@ The Discover page lists devices reported by MobiVisor and lets an operator add
 or remove terminals from the local dashboard. Live lookups from the UK server
 are still pending Dealdio authorisation.
 
-There is no operator authentication and no MobiVisor action submission; those
-are deferred in the [roadmap](docs/roadmap.md). Add/remove only changes the
-local `devices.monitored` flag — it does not change MobiVisor.
+Operator login is required for every page and JSON endpoint. Accounts are added
+manually through `scripts/add_user.py`; there is no registration or password
+reset. MobiVisor action submission is deferred in the
+[roadmap](docs/roadmap.md). Add/remove only changes the local
+`devices.monitored` flag — it does not change MobiVisor.
 
 ## Install and run locally
 
@@ -38,10 +40,18 @@ sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_in
 sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/002_last_management_update.sql
 sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/003_users.sql
 sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/seed/demo.sql
+sh scripts/with-project-db.sh python scripts/add_user.py operator@example.com
+export HOMEPOT_SESSION_SECRET="$(openssl rand -hex 32)"
 sh scripts/with-project-db.sh python -m homepot.mobivisor.app
 ```
 
-Open http://127.0.0.1:8000/ for the dashboard,
+The user helper prompts for a password without echoing it and stores only a
+PBKDF2 hash. Use `--update` to change an existing operator's password. The
+session secret signs login cookies; keep it in the local `.env` and restart the
+app if it changes.
+
+Open http://127.0.0.1:8000/login to sign in, then use
+http://127.0.0.1:8000/ for the dashboard,
 http://127.0.0.1:8000/discover for device discovery, or
 http://127.0.0.1:8000/api/terminals for JSON. The dashboard shows only
 monitored terminals. Terminal names link to an HTML history page at
@@ -56,6 +66,8 @@ adapter and device discovery.
 
 | Route | Purpose |
 | --- | --- |
+| `GET /login`, `POST /login` | Operator login page and credential check. |
+| `POST /logout` | Clear the signed session cookie. |
 | `GET /` | Dashboard for the configured site: monitored terminals only. |
 | `GET /discover` | Devices reported by MobiVisor, with Add/Mapped actions. Needs live config. |
 | `GET /terminals/{terminal}` | Observation history for one terminal. |
@@ -66,8 +78,11 @@ adapter and device discovery.
 | `POST /devices` | Add or re-enable a device on the configured site. |
 | `POST /devices/remove` | Stop monitoring a device; its history is kept. |
 
-The two `POST` routes are unauthenticated local-only controls. Keep the app on
-loopback until operator authentication is added.
+All routes except `/login` require a valid signed session. HTML pages redirect
+to `/login` when the session is missing; JSON endpoints return `401`. All forms
+carry a CSRF token tied to that session, including Add, Remove and Log out. Keep
+the app on loopback until HTTPS is configured; session cookies are `HttpOnly`
+and `SameSite=Lax`, with `Secure` added automatically for HTTPS requests.
 
 ## Run the tests
 
@@ -100,6 +115,8 @@ directly.
 | `HOMEPOT_MOBIVISOR_BASE_URL` | unset | Optional MobiVisor management API base URL. With a token, enables the live adapter and discovery. |
 | `HOMEPOT_MOBIVISOR_TOKEN` | unset | Optional bearer JWT for the live adapter. Keep this server-side. |
 | `HOMEPOT_PROVIDER_TIMEOUT` | `10` | Timeout in seconds for live provider requests. |
+| `HOMEPOT_SESSION_SECRET` | required | At least 32 random characters used to sign login cookies. |
+| `HOMEPOT_SESSION_MAX_AGE` | `28800` | Login lifetime in seconds (default 8 hours). |
 
 The wrapper pins `PGUSER` and `PGDATABASE` to this project and clears inherited
 `PG*` settings. Override them with `HOMEPOT_MOBIVISOR_PGUSER`,

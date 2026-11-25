@@ -6,7 +6,8 @@ from wsgiref.util import setup_testing_defaults
 
 import psycopg
 
-from homepot.mobivisor.app import create_app
+from homepot.mobivisor.app import SESSION_COOKIE_NAME, create_app
+from homepot.mobivisor.auth import create_session
 from homepot.mobivisor.config import Config
 from homepot.mobivisor.provider import (
     DeviceMissing,
@@ -15,18 +16,25 @@ from homepot.mobivisor.provider import (
     map_inventory,
 )
 
+SESSION_SECRET = "test-session-secret-with-at-least-thirty-two-chars"
+AUTH_SESSION = create_session(1, SESSION_SECRET)
 DEMO_CONFIG = Config(
     site_slug="demo-restaurant",
     host="127.0.0.1",
     port=8000,
     log_dir=Path("logs"),
+    session_secret=SESSION_SECRET,
 )
 
 
 def request(app, path, method="GET"):
     environ: dict[str, object] = {}
     setup_testing_defaults(environ)
-    environ.update(PATH_INFO=path, REQUEST_METHOD=method)
+    environ.update(
+        PATH_INFO=path,
+        REQUEST_METHOD=method,
+        HTTP_COOKIE=f"{SESSION_COOKIE_NAME}={AUTH_SESSION}",
+    )
     result = {}
 
     def start_response(status, headers):

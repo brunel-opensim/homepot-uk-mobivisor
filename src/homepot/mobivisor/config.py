@@ -20,6 +20,8 @@ class Config:
     mobivisor_base_url: str | None = None
     mobivisor_token: str | None = None
     provider_timeout: float = 10.0
+    session_secret: str | None = None
+    session_max_age: int = 8 * 60 * 60
 
 
 def _env_int(name: str, default: str) -> int:
@@ -46,6 +48,14 @@ def load_config() -> Config:
     timeout = _env_float("HOMEPOT_PROVIDER_TIMEOUT", "10")
     if timeout <= 0:
         raise ConfigError("HOMEPOT_PROVIDER_TIMEOUT must be positive")
+    session_max_age = _env_int("HOMEPOT_SESSION_MAX_AGE", str(8 * 60 * 60))
+    if session_max_age <= 0:
+        raise ConfigError("HOMEPOT_SESSION_MAX_AGE must be positive")
+    session_secret = os.environ.get("HOMEPOT_SESSION_SECRET")
+    if not session_secret or len(session_secret) < 32:
+        raise ConfigError(
+            "HOMEPOT_SESSION_SECRET must be set to at least 32 characters"
+        )
     return Config(
         site_slug=os.environ.get("HOMEPOT_SITE_SLUG", "demo-restaurant"),
         host=os.environ.get("HOMEPOT_HOST", "127.0.0.1"),
@@ -54,4 +64,6 @@ def load_config() -> Config:
         mobivisor_base_url=os.environ.get("HOMEPOT_MOBIVISOR_BASE_URL"),
         mobivisor_token=os.environ.get("HOMEPOT_MOBIVISOR_TOKEN"),
         provider_timeout=timeout,
+        session_secret=session_secret,
+        session_max_age=session_max_age,
     )
