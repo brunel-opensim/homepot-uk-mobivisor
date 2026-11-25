@@ -39,6 +39,7 @@ PostgreSQL work cannot leak in. From the repository root:
 sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_initial.sql
 sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/002_last_management_update.sql
 sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/003_users.sql
+sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/004_environment_and_model.sql
 sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/seed/demo.sql
 sh scripts/with_project_db.sh python tools/add_user.py operator@example.com
 export HOMEPOT_SESSION_SECRET="$(openssl rand -hex 32)"

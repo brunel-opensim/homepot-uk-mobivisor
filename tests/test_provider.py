@@ -153,6 +153,8 @@ class MobiVisorProviderTest(unittest.TestCase):
         inventory = provider("management-device-id")
         self.assertEqual(inventory.operating_system, "10.0.0.0")
         self.assertEqual(inventory.agent_version, "windows-mdm-0.1")
+        self.assertEqual(inventory.environment, "Windows")
+        self.assertEqual(inventory.model, "Redacted model")
         self.assertEqual(inventory.source, "mobivisor")
         self.assertIsNone(inventory.device_reported_at)
         self.assertIsNotNone(inventory.last_management_update)
