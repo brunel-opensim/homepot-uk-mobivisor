@@ -20,7 +20,7 @@ flowchart TB
         MDM["MobiVisor management API"]
     end
 
-    subgraph TERMINAL["Restaurant Windows POS terminal"]
+    subgraph DEVICE["Restaurant Windows POS device"]
         AGENT["MobiVisor Windows agent"]
         POS["POS application"]
     end
@@ -35,21 +35,24 @@ flowchart TB
 
     style UK fill:#f2f6fb,stroke:#31547e,stroke-dasharray:5 4
     style DEALDIO fill:#eef7f2,stroke:#326754
-    style TERMINAL fill:#f8fafc,stroke:#64748b
+    style DEVICE fill:#f8fafc,stroke:#64748b
     style API fill:#2b697d,stroke:#2b697d,color:#ffffff
     style MDM fill:#2e6754,stroke:#2e6754,color:#ffffff
 ```
 
 ## JSON endpoints
 
-- `GET /api/terminals` returns the normalized inventory for every monitored
-  terminal in the configured (or `?site=<slug>`) site.
-- `GET /api/terminals/{terminal}` returns the normalized inventory for one
-  terminal. The dashboard's `(JSON)` link opens this endpoint.
-- `GET /api/terminals/{terminal}/history` returns stored observations for one
-  terminal, newest first and limited to 20 records. Each record includes the
+- `GET /api/devices` returns the normalized inventory for every monitored
+  device in the configured (or `?site=<slug>`) site.
+- `GET /api/devices/{name}` returns the normalized inventory for one
+  device. The dashboard's `(JSON)` link opens this endpoint.
+- `GET /api/devices/{name}/history` returns stored observations for one
+  device, newest first and limited to 20 records. Each record includes the
   fetch time, device report time, management update time, OS, agent version and
   source.
+
+The former `/api/terminals` routes remain as aliases and return the same
+payloads with the identity field named `name`.
 - `GET /api/discover` returns devices from MobiVisor with a `mapped` flag
   showing whether each is currently monitored on the dashboard.
 - `GET /discover` renders the same list as an HTML page with Add/Mapped actions.
@@ -61,12 +64,12 @@ flowchart TB
    to the MobiVisor backend. The agent's enrolment, local transport and
    WebSocket connection are part of the MobiVisor deployment.
 2. The UK dashboard calls the UK application. The application resolves the
-   configured site and MobiVisor device ID for each monitored terminal from
-   PostgreSQL and asks its provider adapter for that terminal's inventory.
+   configured site and MobiVisor device ID for each monitored device from
+   PostgreSQL and asks its provider adapter for that device's inventory.
 3. In live mode, the adapter calls the MobiVisor management API with a service
    token, validates and maps the response to `Inventory`, and the application
    records the observation in PostgreSQL. The result is returned through the
-   dashboard, `/terminals/{terminal}` or `GET /api/terminals`.
+   dashboard, `/devices/{name}/history` or `GET /api/devices`.
 
 The synthetic provider is used in local development and CI. Its sample keys are
 internal fixtures. The Windows agent's status and acknowledgement payloads
@@ -77,7 +80,7 @@ responses returned by the management API.
 
 | Provider route | Purpose in this project |
 | --- | --- |
-| `GET /devices/{deviceId}` | Implemented. Look up one enrolled Windows POS terminal by its management API ID. |
+| `GET /devices/{deviceId}` | Implemented. Look up one enrolled Windows POS device by its management API ID. |
 | `GET /devices` | Implemented for discovery. The adapter expects a JSON array and does not handle pagination; confirm filtering behaviour with Dealdio. |
 | `PUT /devices/{deviceId}/actions` | Candidate for a later manual action. Confirm the route, action vocabulary, payload and returned correlation identifier for Device Info before implementation. |
 | `GET /devicescommands/{device_command_id}` | Candidate for reading a correlated result. Confirm access, response fields and how an agent acknowledgement appears here. |
@@ -108,11 +111,11 @@ mapping but should stay out of issue and PR evidence.
   timestamp would map to an aware `device_reported_at`; until its meaning is
   verified, that field stays unset and the dashboard shows **Unknown**. The
   application records the fetch time as `observed_at`. A successful fetch is
-  evidence of API availability. It does not establish terminal connectivity or
+  evidence of API availability. It does not establish device connectivity or
   POS application health. The Phase 2 specification describes monitor telemetry
   triggered through the Monitor tab, so confirm what updates the management
   API timestamp with that tab closed.
-- The error contract is: a confirmed missing terminal maps to `DeviceMissing`,
+- The error contract is: a confirmed missing device maps to `DeviceMissing`,
   a timeout or unavailable provider to `ProviderUnavailable`, and invalid JSON,
   a mismatched device identity or an invalid payload to `InvalidResponse`.
   Treat access errors as provider failures and keep diagnostic details on the
@@ -121,7 +124,7 @@ mapping but should stay out of issue and PR evidence.
   mapping, missing fields, missing devices, timeouts and malformed responses
   are tested with mocked transport, and the normalised result is verified
   through the PostgreSQL integration tests. Live behaviour still needs
-  verification from the UK server once the scoped credential and test terminal
+  verification from the UK server once the scoped credential and test device
   are available.
 
 ## Later action integration
@@ -129,7 +132,7 @@ mapping but should stay out of issue and PR evidence.
 Device Info is the proposed first manual operation. The Phase 2 specification
 describes an on-demand agent command and a result acknowledgement. Before
 wiring it up, confirm how the UK API submits it, obtains a command ID and
-reads the terminal's outcome. Distinguish provider acceptance, agent
+reads the device's outcome. Distinguish provider acceptance, agent
 acknowledgement and any independently observed device state. The September
 master report documents historical cases where policy delivery failed or a
 received acknowledgement did not update the portal. If there is no confirmed

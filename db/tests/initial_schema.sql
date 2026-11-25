@@ -11,7 +11,7 @@ BEGIN
     INSERT INTO sites (slug, name) VALUES ('test-site', 'Test restaurant')
         RETURNING id INTO test_site_id;
     INSERT INTO devices (site_id, mobivisor_device_id, name)
-        VALUES (test_site_id, 'test-terminal', 'Test POS')
+        VALUES (test_site_id, 'test-device', 'Test POS')
         RETURNING id INTO test_device_id;
 
     INSERT INTO device_observations
@@ -35,7 +35,7 @@ BEGIN
 
     BEGIN
         INSERT INTO devices (site_id, mobivisor_device_id, name)
-            VALUES (test_site_id, 'test-terminal', 'Duplicate POS');
+            VALUES (test_site_id, 'test-device', 'Duplicate POS');
         RAISE EXCEPTION 'Duplicate provider ID was accepted';
     EXCEPTION WHEN unique_violation THEN
         NULL;

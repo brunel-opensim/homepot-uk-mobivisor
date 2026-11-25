@@ -10,12 +10,12 @@ Standalone MobiVisor dashboard and integration API for the HOMEPOT UK food and r
 ## Current status
 
 This repository is a local operator dashboard and integration API. It reads
-monitored Windows POS terminals for a configured site from either a synthetic
+enrolled Windows POS devices for a configured site from either a synthetic
 provider or the MobiVisor HTTP adapter, records each successful lookup in
-PostgreSQL, and renders a dashboard, per-terminal history and JSON endpoints.
+PostgreSQL, and renders a dashboard, per-device history and JSON endpoints.
 The Discover page lists devices reported by MobiVisor and lets an operator add
-or remove terminals from the local dashboard. Live lookups from the UK server
-are still pending Dealdio authorisation.
+or remove them from the local dashboard. Live lookups from the UK server are
+still pending Dealdio authorisation.
 
 Operator login is required for every page and JSON endpoint. Accounts are added
 manually through `tools/add_user.py`; there is no registration or password
@@ -53,10 +53,10 @@ app if it changes.
 Open http://127.0.0.1:8000/login to sign in, then use
 http://127.0.0.1:8000/dashboard for the dashboard,
 http://127.0.0.1:8000/discover for device discovery, or
-http://127.0.0.1:8000/api/terminals for JSON. The dashboard shows only
-monitored terminals. Terminal names link to an HTML history page at
-`/terminals/{terminal}`; the adjacent `(JSON)` link opens
-`/api/terminals/{terminal}`. Each successful lookup records an observation.
+http://127.0.0.1:8000/api/devices for JSON. The dashboard shows only
+monitored devices. Device names link to an HTML history page at
+`/devices/{name}/history`; the adjacent `(JSON)` link opens
+`/api/devices/{name}`. Each successful lookup records an observation.
 
 Without live credentials the app runs in synthetic mode. Setting both
 `HOMEPOT_MOBIVISOR_BASE_URL` and `HOMEPOT_MOBIVISOR_TOKEN` enables the live
@@ -68,16 +68,20 @@ adapter and device discovery.
 | --- | --- |
 | `GET /login`, `POST /login` | Operator login page and credential check. |
 | `POST /logout` | Clear the signed session cookie. |
-| `GET /dashboard` | Dashboard for the configured site: monitored terminals only. |
+| `GET /dashboard` | Dashboard for the configured site: monitored devices only. |
 | `GET /` | Redirects authenticated users to `/dashboard`. |
 | `GET /discover` | Devices reported by MobiVisor, with Add/Mapped actions. Needs live config. |
-| `GET /terminals/{terminal}` | Observation history for one terminal. |
-| `GET /api/terminals` | JSON inventory for all monitored terminals. |
-| `GET /api/terminals/{terminal}` | JSON inventory for one terminal. |
-| `GET /api/terminals/{terminal}/history` | JSON observation history for one terminal. |
+| `GET /devices/{name}/history` | Observation history for one device. |
+| `GET /api/devices` | JSON inventory for all monitored devices. |
+| `GET /api/devices/{name}` | JSON inventory for one device. |
+| `GET /api/devices/{name}/history` | JSON observation history for one device. |
 | `GET /api/discover` | JSON device list from MobiVisor with a `mapped` flag. |
 | `POST /devices` | Add or re-enable a device on the configured site. |
 | `POST /devices/remove` | Stop monitoring a device; its history is kept. |
+
+The former `/terminals/{terminal}` page redirects to
+`/devices/{name}/history`. The former `/api/terminals` routes remain as
+aliases, but return the `name` field instead of `terminal`.
 
 All routes except `/login` require a valid signed session. HTML pages redirect
 to `/login` when the session is missing; JSON endpoints return `401`. All forms
@@ -144,8 +148,8 @@ keeps the directory in the repository.
 - `Last management update` is `last_management_update`: the management API's
   `updatedAt` value when supplied, otherwise **Unknown**. It is a provider
   timestamp, not evidence of device connectivity. It is stored with each
-  observation and appears in the per-terminal history and JSON.
-- Only monitored terminals are listed. Removing one keeps its database row and
+  observation and appears in the per-device history and JSON.
+- Only monitored devices are listed. Removing one keeps its database row and
   history; it can be re-added from Discover.
 - A recent lookup time alone does not prove device connectivity or POS
   application health. See the [database guide](db/README.md) and

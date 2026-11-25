@@ -1,6 +1,6 @@
 {
   "_id": "management-device-id",
-  "displayName": "Redacted terminal",
+  "displayName": "Redacted device",
   "status": {
     "device_api_type": "Windows",
     "device_model": "Redacted model",
