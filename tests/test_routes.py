@@ -461,7 +461,6 @@ class RouteTest(unittest.TestCase):
         status, body, _ = request(app, f"/devices/{DEVICE_NAME_1}/history")
         self.assertEqual(status, "200 OK")
         self.assertIn(f"Device {DEVICE_NAME_1} information.", body)
-        self.assertIn("Lookup time (UTC)", body)
         self.assertIn("Last management update", body)
         self.assertIn("2 Jan 2026, 00:00:00 UTC", body)
         self.assertIn("routes-agent-1", body)

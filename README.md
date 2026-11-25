@@ -143,7 +143,8 @@ keeps the directory in the repository.
 
 ## Reading the dashboard
 
-- `Lookup time (UTC)` is `observed_at`: when the UK API fetched the data.
+- `Lookup time (UTC)` is `observed_at` in JSON: when the UK API fetched the
+  data. It is not currently shown in the HTML tables.
 - `Last check-in` is `device_reported_at` in JSON. It is not currently shown
   in the HTML tables because no provider report timestamp is verified; the
   stub does not supply one.
