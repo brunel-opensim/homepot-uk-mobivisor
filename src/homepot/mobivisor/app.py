@@ -282,7 +282,8 @@ main { padding: 1.5rem; border: 1px solid #cbd5e1;
        box-shadow: 0 10px 30px rgba(15, 23, 42, .08); }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 th, td { word-break: break-word; }
-th:last-child, td:last-child { white-space: nowrap; width: 6rem; }
+th.action, td.action { white-space: nowrap; width: 6rem; }
+th, td { overflow-wrap: anywhere; }
 th, td { padding: .5rem; border-bottom: 1px solid #e2e8f0; text-align: left; }
 tbody tr:hover { background: #f8fafc; }
 th { font-weight: 600; background: #e2e8f0; }
@@ -410,7 +411,7 @@ def render_discovery(devices: list[dict], site_slug: str, csrf: str = "") -> str
             "<tr>"
             f"<td>{device_id}</td><td>{user}</td>"
             f"<td>{environment}</td><td>{model}</td><td>{os_value}</td>"
-            f"<td>{updated}</td><td>{action}</td></tr>"
+            f'<td>{updated}</td><td class="action">{action}</td></tr>'
         )
     body = (
         "".join(rows) if rows else ('<tr><td colspan="7">No devices found.</td></tr>')
@@ -425,7 +426,7 @@ def render_discovery(devices: list[dict], site_slug: str, csrf: str = "") -> str
 the dashboard.</p>
 <table><thead><tr><th>Device ID</th><th>User</th><th>Environment</th>
 <th>Model</th><th>OS</th><th>Last management update</th>
-<th>Action</th></tr></thead>
+<th class="action">Action</th></tr></thead>
 <tbody>{body}</tbody></table></main></html>"""
 
 
@@ -465,7 +466,7 @@ def render_site(
             f"<td>{os_value}</td><td>{version}</td>"
             f"<td>{management_update}</td>"
             f'<td><time datetime="{observed_at}">{observed_at}</time></td>'
-            f"<td>{remove_form}</td></tr>"
+            f'<td class="action">{remove_form}</td></tr>'
         )
     body = (
         "".join(rows) if rows else ('<tr><td colspan="8">No devices found.</td></tr>')
@@ -482,7 +483,7 @@ to monitor them here.</p>
 <table><thead><tr><th>Device</th><th>Environment</th><th>Model</th>
 <th>Operating system</th><th>Agent version</th>
 <th>Last management update</th><th>Lookup time (UTC)</th>
-<th>Action</th></tr></thead>
+<th class="action">Action</th></tr></thead>
 <tbody>{body}</tbody></table></main></html>"""
 
 
