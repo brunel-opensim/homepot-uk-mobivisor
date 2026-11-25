@@ -51,7 +51,7 @@ session secret signs login cookies; keep it in the local `.env` and restart the
 app if it changes.
 
 Open http://127.0.0.1:8000/login to sign in, then use
-http://127.0.0.1:8000/ for the dashboard,
+http://127.0.0.1:8000/dashboard for the dashboard,
 http://127.0.0.1:8000/discover for device discovery, or
 http://127.0.0.1:8000/api/terminals for JSON. The dashboard shows only
 monitored terminals. Terminal names link to an HTML history page at
@@ -68,7 +68,8 @@ adapter and device discovery.
 | --- | --- |
 | `GET /login`, `POST /login` | Operator login page and credential check. |
 | `POST /logout` | Clear the signed session cookie. |
-| `GET /` | Dashboard for the configured site: monitored terminals only. |
+| `GET /dashboard` | Dashboard for the configured site: monitored terminals only. |
+| `GET /` | Redirects authenticated users to `/dashboard`. |
 | `GET /discover` | Devices reported by MobiVisor, with Add/Mapped actions. Needs live config. |
 | `GET /terminals/{terminal}` | Observation history for one terminal. |
 | `GET /api/terminals` | JSON inventory for all monitored terminals. |

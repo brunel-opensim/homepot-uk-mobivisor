@@ -65,7 +65,7 @@ class TerminalTest(unittest.TestCase):
         self.assertEqual(data[0]["site"], "Demo Restaurant")
         self.assertIsNone(data[0]["device_reported_at"])
 
-        status, body = request(create_app(config=DEMO_CONFIG), "/")
+        status, body = request(create_app(config=DEMO_CONFIG), "/dashboard")
         self.assertEqual(status, "200 OK")
         self.assertIn("Windows 11", body)
         self.assertIn("Synthetic MobiVisor data", body)
@@ -122,7 +122,7 @@ class TerminalTest(unittest.TestCase):
         expected = (report_time, "test_adapter", "Windows 10")
         self.assertEqual(observations()[-1][1:], expected)
 
-        status, body = request(create_app(lookup, config=DEMO_CONFIG), "/")
+        status, body = request(create_app(lookup, config=DEMO_CONFIG), "/dashboard")
         self.assertEqual(status, "200 OK")
         self.assertIn(report_time.isoformat(), body)
         self.assertIn("test_adapter", body)

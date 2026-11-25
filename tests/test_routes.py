@@ -194,7 +194,7 @@ class LoginTest(unittest.TestCase):
         csrf, cookie = self.login_page(app)
         status, _, headers = login_request(app, csrf, cookie)
         self.assertEqual(status, "303 See Other")
-        self.assertEqual(headers[-1], ("Location", "/"))
+        self.assertEqual(headers[-1], ("Location", "/dashboard"))
         session_cookie = first_session_cookie(headers)
         return session_cookie, session_cookie.split("=", 1)[1]
 
@@ -218,6 +218,18 @@ class LoginTest(unittest.TestCase):
         self.assertTrue(
             any("Max-Age=0" in value for _, value in headers if isinstance(value, str))
         )
+
+    def test_root_redirects_authenticated_users_to_dashboard(self):
+        app = create_app(lookup, config=CONFIG)
+        session_cookie, _ = self.authenticate_test_user(app)
+        status, _, headers = request(
+            app,
+            "/",
+            environ_overrides={"HTTP_COOKIE": session_cookie},
+            auth=False,
+        )
+        self.assertEqual(status, "303 See Other")
+        self.assertEqual(headers[-1], ("Location", "/dashboard"))
 
     def test_bad_credentials_and_csrf_are_rejected(self):
         app = create_app(lookup, config=CONFIG)
@@ -353,11 +365,11 @@ class RouteTest(unittest.TestCase):
 
     def test_dashboard_filters_monitored_devices_and_has_navigation(self):
         app = create_app(lookup, config=CONFIG)
-        status, body, _ = request(app, "/")
+        status, body, _ = request(app, "/dashboard")
         self.assertEqual(status, "200 OK")
         self.assertIn(TERMINAL_1, body)
         self.assertIn(TERMINAL_2, body)
-        self.assertIn('<a href="/">Dashboard</a>', body)
+        self.assertIn('<a href="/dashboard">Dashboard</a>', body)
         self.assertIn('<a href="/discover">Discover</a>', body)
         self.assertIn("Monitored terminals reported by MobiVisor.", body)
         self.assertIn("Last management update", body)
@@ -374,9 +386,9 @@ class RouteTest(unittest.TestCase):
         db_id = self.device_db_id(DEVICE_ID_2)
         status, _, headers = post_form(app, "/devices/remove", {"db_id": str(db_id)})
         self.assertEqual(status, "303 See Other")
-        self.assertEqual(headers[-1], ("Location", "/"))
+        self.assertEqual(headers[-1], ("Location", "/dashboard"))
 
-        status, body, _ = request(app, "/")
+        status, body, _ = request(app, "/dashboard")
         self.assertEqual(status, "200 OK")
         self.assertIn(TERMINAL_1, body)
         self.assertNotIn(TERMINAL_2, body)
@@ -400,7 +412,7 @@ class RouteTest(unittest.TestCase):
             self.assertNotIn("Mapped locally", body)
             self.assertIn(">Mapped<", body)
             self.assertIn('<button type="submit">Add</button>', body)
-            self.assertIn('<a href="/">Dashboard</a>', body)
+            self.assertIn('<a href="/dashboard">Dashboard</a>', body)
 
             status, _, headers = post_form(
                 app,
@@ -442,8 +454,8 @@ class RouteTest(unittest.TestCase):
 
     def test_terminal_history_page_and_json(self):
         app = create_app(lookup, config=CONFIG)
-        self.assertEqual(request(app, "/")[0], "200 OK")
-        self.assertEqual(request(app, "/")[0], "200 OK")
+        self.assertEqual(request(app, "/dashboard")[0], "200 OK")
+        self.assertEqual(request(app, "/dashboard")[0], "200 OK")
         status, body, _ = request(app, f"/terminals/{TERMINAL_1}")
         self.assertEqual(status, "200 OK")
         self.assertIn(f"Device {TERMINAL_1} information.", body)
@@ -542,7 +554,7 @@ class RouteTest(unittest.TestCase):
             return lookup(device_id)
 
         app = create_app(partial_lookup, config=CONFIG)
-        status, body, _ = request(app, "/")
+        status, body, _ = request(app, "/dashboard")
         self.assertEqual(status, "200 OK")
         self.assertNotIn(TERMINAL_1, body)
         self.assertIn(TERMINAL_2, body)
@@ -585,7 +597,7 @@ class RouteTest(unittest.TestCase):
             )
 
         app = create_app(lookup, config=CONFIG)
-        status, body, _ = request(app, "/")
+        status, body, _ = request(app, "/dashboard")
         self.assertEqual(status, "200 OK")
         self.assertIn(f'href="/terminals/{quote(TERMINAL_4, safe="")}"', body)
 
@@ -607,7 +619,7 @@ class RouteTest(unittest.TestCase):
                 status, body, _ = request(app, path)
                 self.assertEqual(status, "404 Not Found")
                 self.assertIn(expected, body)
-                self.assertIn('<a href="/">Dashboard</a>', body)
+                self.assertIn('<a href="/dashboard">Dashboard</a>', body)
 
     def test_discovery_error_page_shows_provider_failure(self):
         app = create_app(lookup, config=LIVE_CONFIG)
@@ -618,7 +630,7 @@ class RouteTest(unittest.TestCase):
             status, body, _ = request(app, "/discover")
         self.assertEqual(status, "503 Service Unavailable")
         self.assertIn("Provider unavailable", body)
-        self.assertIn('<a href="/">Dashboard</a>', body)
+        self.assertIn('<a href="/dashboard">Dashboard</a>', body)
 
 
 if __name__ == "__main__":

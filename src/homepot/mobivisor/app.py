@@ -34,6 +34,7 @@ logger = logging.getLogger("homepot.mobivisor.app")
 
 SESSION_COOKIE_NAME = "homepot_session"
 LOGIN_CSRF_MAX_AGE = 10 * 60
+DASHBOARD_PATH = "/dashboard"
 
 
 class SiteMissing(Exception):
@@ -281,7 +282,10 @@ def csrf_input(token: str) -> str:
 
 
 def navigation(csrf: str = "") -> str:
-    links = '<a href="/">Dashboard</a> | <a href="/discover">Discover</a>'
+    links = (
+        f'<a href="{DASHBOARD_PATH}">Dashboard</a> '
+        '| <a href="/discover">Discover</a>'
+    )
     if csrf:
         links += (
             ' | <form method="post" action="/logout" style="display:inline">'
@@ -565,7 +569,7 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
 
         if path == "/login":
             if user_id:
-                return redirect_response(start_response, "/")
+                return redirect_response(start_response, DASHBOARD_PATH)
             if method == "GET":
                 value = create_session(0, secret, LOGIN_CSRF_MAX_AGE)
                 cookie = session_cookie_header(value, LOGIN_CSRF_MAX_AGE, secure)
@@ -601,7 +605,7 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
                 return login_problem("401 Unauthorized", "Invalid email or password")
             value = create_session(authenticated, secret, config.session_max_age)
             cookie = session_cookie_header(value, config.session_max_age, secure)
-            return redirect_response(start_response, "/", [cookie])
+            return redirect_response(start_response, DASHBOARD_PATH, [cookie])
 
         if path == "/logout":
             if method != "POST":
@@ -689,7 +693,7 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
                             "Database unavailable",
                         )
                     else:
-                        return redirect_response(start_response, "/")
+                        return redirect_response(start_response, DASHBOARD_PATH)
         elif method != "GET":
             status, message = "405 Method Not Allowed", "Use GET"
         elif path.startswith("/api/terminals/") and path.endswith("/history"):
@@ -787,6 +791,8 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
             else:
                 observations = history
         elif path == "/":
+            return redirect_response(start_response, DASHBOARD_PATH)
+        elif path == DASHBOARD_PATH:
             site_slug = config.site_slug
             try:
                 site_name, observations = observe_site(lookup, config, site_slug)

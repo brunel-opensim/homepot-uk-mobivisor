@@ -26,7 +26,7 @@ test evidence, and record the open dependency for blocked work.
 - One Python application with modules for routes, server-rendered pages and the
   provider adapter. Demo and live site mappings are seeded or added through the
   local app.
-- `/` and `GET /api/terminals` show the monitored terminals for a site, with
+- `/dashboard` and `GET /api/terminals` show the monitored terminals for a site, with
   OS, agent version, source and timestamps. `/discover` lists devices reported
   by MobiVisor and lets an operator add or remove them from the dashboard.
 - `/terminals/{terminal}` and `GET /api/terminals/{terminal}/history` show

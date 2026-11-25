@@ -43,7 +43,8 @@ sequenceDiagram
 | --- | --- |
 | `GET /login`, `POST /login` | Operator login-only page and credential check. |
 | `POST /logout` | Clear the signed session cookie. |
-| `GET /` | Dashboard of monitored terminals for the configured site. |
+| `GET /dashboard` | Dashboard of monitored terminals for the configured site. |
+| `GET /` | Redirects authenticated users to `/dashboard`. |
 | `GET /discover` | MobiVisor device list with Add/Mapped actions. |
 | `GET /terminals/{terminal}` | HTML observation history for one terminal. |
 | `GET /api/terminals` | JSON inventory for all monitored terminals. |
