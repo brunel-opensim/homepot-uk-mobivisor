@@ -124,7 +124,6 @@ class DeviceTest(unittest.TestCase):
 
         status, body = request(create_app(lookup, config=DEMO_CONFIG), "/dashboard")
         self.assertEqual(status, "200 OK")
-        self.assertIn(report_time.isoformat(), body)
         self.assertIn("test_adapter", body)
 
 

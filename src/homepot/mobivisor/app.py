@@ -345,21 +345,20 @@ def render_device_history(
     for item in history:
         os_value = escape(item["operating_system"] or "Unknown")
         version = escape(item["agent_version"] or "Unknown")
-        reported_at = escape(item["device_reported_at"] or "Unknown")
         management_update = escape(item["last_management_update"] or "Unknown")
         observed_at = escape(item["observed_at"])
         source = escape(item["source"])
         rows.append(
             "<tr>"
             f'<td><time datetime="{observed_at}">{observed_at}</time></td>'
-            f"<td>{reported_at}</td><td>{management_update}</td>"
+            f"<td>{management_update}</td>"
             f"<td>{os_value}</td><td>{version}</td>"
             f"<td>{source}</td></tr>"
         )
     body = (
         "".join(rows)
         if rows
-        else ('<tr><td colspan="6">No observations yet.</td></tr>')
+        else ('<tr><td colspan="5">No observations yet.</td></tr>')
     )
     device = escape(device_name)
     return f"""<!doctype html>
@@ -369,7 +368,7 @@ def render_device_history(
 {PAGE_STYLE}
 <main>{navigation(csrf)}
 <p>Device {device} information.</p>
-<table><thead><tr><th>Lookup time (UTC)</th><th>Last check-in</th>
+<table><thead><tr><th>Lookup time (UTC)</th>
 <th>Last management update</th><th>Operating system</th>
 <th>Agent version</th><th>Source</th></tr></thead>
 <tbody>{body}</tbody></table></main></html>"""
@@ -430,7 +429,6 @@ def render_site(
         name = escape(observation["name"])
         os_value = escape(observation["operating_system"] or "Unknown")
         version = escape(observation["agent_version"] or "Unknown")
-        reported_at = escape(observation["device_reported_at"] or "Unknown")
         observed_at = escape(observation["observed_at"])
         source = observation["source"]
         source_label = escape(
@@ -461,13 +459,12 @@ def render_site(
         rows.append(
             "<tr>"
             f"<td>{device_link}</td><td>{os_value}</td><td>{version}</td>"
-            f"<td>{reported_at}</td>"
             f"<td>{management_update}</td>"
             f'<td><time datetime="{observed_at}">{observed_at}</time></td>'
             f"<td>{source_label}</td><td>{remove_form}</td></tr>"
         )
     body = (
-        "".join(rows) if rows else ('<tr><td colspan="8">No devices found.</td></tr>')
+        "".join(rows) if rows else ('<tr><td colspan="7">No devices found.</td></tr>')
     )
     site = escape(site_name)
     return f"""<!doctype html>
@@ -479,7 +476,7 @@ def render_site(
 <p>Monitored devices reported by MobiVisor. Add devices from Discover
 to monitor them here.</p>
 <table><thead><tr><th>Device</th><th>Operating system</th><th>Agent version</th>
-<th>Last check-in</th><th>Last management update</th><th>Lookup time (UTC)</th>
+<th>Last management update</th><th>Lookup time (UTC)</th>
 <th>Source</th><th>Action</th></tr></thead>
 <tbody>{body}</tbody></table></main></html>"""
 
