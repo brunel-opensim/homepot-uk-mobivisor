@@ -18,7 +18,7 @@ or remove terminals from the local dashboard. Live lookups from the UK server
 are still pending Dealdio authorisation.
 
 Operator login is required for every page and JSON endpoint. Accounts are added
-manually through `scripts/add_user.py`; there is no registration or password
+manually through `tools/add_user.py`; there is no registration or password
 reset. MobiVisor action submission is deferred in the
 [roadmap](docs/roadmap.md). Add/remove only changes the local
 `devices.monitored` flag — it does not change MobiVisor.
@@ -40,7 +40,7 @@ sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_in
 sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/002_last_management_update.sql
 sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/003_users.sql
 sh scripts/with-project-db.sh psql -X -v ON_ERROR_STOP=1 -f db/seed/demo.sql
-sh scripts/with-project-db.sh python scripts/add_user.py operator@example.com
+sh scripts/with-project-db.sh python tools/add_user.py operator@example.com
 export HOMEPOT_SESSION_SECRET="$(openssl rand -hex 32)"
 sh scripts/with-project-db.sh python -m homepot.mobivisor.app
 ```

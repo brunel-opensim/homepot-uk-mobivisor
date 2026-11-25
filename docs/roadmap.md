@@ -33,7 +33,7 @@ test evidence, and record the open dependency for blocked work.
   stored observations. `GET /api/terminals/{terminal}` returns one terminal's
   inventory, and `GET /api/discover` returns the device list as JSON.
 - Operator login is required for all routes. Users are added manually with
-  `scripts/add_user.py`; passwords are stored as PBKDF2 hashes and sessions use
+  `tools/add_user.py`; passwords are stored as PBKDF2 hashes and sessions use
   a signed cookie plus CSRF-protected forms.
 - CI covers a successful lookup, a missing terminal, an unavailable provider,
   invalid responses and an unknown device report time. Coverage for the newer
