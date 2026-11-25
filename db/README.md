@@ -20,6 +20,7 @@ using a connection configured through the standard PostgreSQL client settings.
 psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_initial.sql
 psql -X -v ON_ERROR_STOP=1 -f db/migrations/002_last_management_update.sql
 psql -X -v ON_ERROR_STOP=1 -f db/migrations/003_users.sql
+psql -X -v ON_ERROR_STOP=1 -f db/migrations/004_environment_and_model.sql
 psql -X -v ON_ERROR_STOP=1 -f db/tests/initial_schema.sql
 ```
 

@@ -166,8 +166,9 @@ def observe_site(
                 """
                 INSERT INTO device_observations
                     (device_id, source, observed_at, device_reported_at,
-                     operating_system, agent_version, last_management_update)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                     operating_system, agent_version, last_management_update,
+                     environment, model)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 (
                     device_db_id,
@@ -177,6 +178,8 @@ def observe_site(
                     inventory.operating_system,
                     inventory.agent_version,
                     inventory.last_management_update,
+                    inventory.environment,
+                    inventory.model,
                 ),
             )
             logger.info(
@@ -194,6 +197,8 @@ def observe_site(
                     "site": site_name,
                     "operating_system": inventory.operating_system,
                     "agent_version": inventory.agent_version,
+                    "environment": inventory.environment,
+                    "model": inventory.model,
                     "source": inventory.source,
                     "observed_at": fetched_at.isoformat(),
                     "device_reported_at": (
@@ -234,7 +239,8 @@ def observe_history(config: Config, site_slug: str, device_name: str):
         history = conn.execute(
             """
             SELECT observed_at, device_reported_at, source,
-                   operating_system, agent_version, last_management_update
+                   operating_system, agent_version, last_management_update,
+                   environment, model
             FROM device_observations
             WHERE device_id = %s
             ORDER BY observed_at DESC, id DESC
@@ -257,6 +263,8 @@ def observe_history(config: Config, site_slug: str, device_name: str):
                 "last_management_update": (
                     item[5].isoformat() if item[5] is not None else None
                 ),
+                "environment": item[6],
+                "model": item[7],
             }
             for item in history
         ],
@@ -345,6 +353,8 @@ def render_device_history(
     for item in history:
         os_value = escape(item["operating_system"] or "Unknown")
         version = escape(item["agent_version"] or "Unknown")
+        environment = escape(item.get("environment") or "Unknown")
+        model = escape(item.get("model") or "Unknown")
         management_update = escape(item["last_management_update"] or "Unknown")
         observed_at = escape(item["observed_at"])
         source = escape(item["source"])
@@ -352,13 +362,14 @@ def render_device_history(
             "<tr>"
             f'<td><time datetime="{observed_at}">{observed_at}</time></td>'
             f"<td>{management_update}</td>"
+            f"<td>{environment}</td><td>{model}</td>"
             f"<td>{os_value}</td><td>{version}</td>"
             f"<td>{source}</td></tr>"
         )
     body = (
         "".join(rows)
         if rows
-        else ('<tr><td colspan="5">No observations yet.</td></tr>')
+        else ('<tr><td colspan="7">No observations yet.</td></tr>')
     )
     device = escape(device_name)
     return f"""<!doctype html>
@@ -369,8 +380,8 @@ def render_device_history(
 <main>{navigation(csrf)}
 <p>Device {device} information.</p>
 <table><thead><tr><th>Lookup time (UTC)</th>
-<th>Last management update</th><th>Operating system</th>
-<th>Agent version</th><th>Source</th></tr></thead>
+<th>Last management update</th><th>Environment</th><th>Model</th>
+<th>Operating system</th><th>Agent version</th><th>Source</th></tr></thead>
 <tbody>{body}</tbody></table></main></html>"""
 
 
@@ -429,6 +440,8 @@ def render_site(
         name = escape(observation["name"])
         os_value = escape(observation["operating_system"] or "Unknown")
         version = escape(observation["agent_version"] or "Unknown")
+        environment = escape(observation.get("environment") or "Unknown")
+        model = escape(observation.get("model") or "Unknown")
         observed_at = escape(observation["observed_at"])
         source = observation["source"]
         source_label = escape(
@@ -458,13 +471,14 @@ def render_site(
         )
         rows.append(
             "<tr>"
-            f"<td>{device_link}</td><td>{os_value}</td><td>{version}</td>"
+            f"<td>{device_link}</td><td>{environment}</td><td>{model}</td>"
+            f"<td>{os_value}</td><td>{version}</td>"
             f"<td>{management_update}</td>"
             f'<td><time datetime="{observed_at}">{observed_at}</time></td>'
             f"<td>{source_label}</td><td>{remove_form}</td></tr>"
         )
     body = (
-        "".join(rows) if rows else ('<tr><td colspan="7">No devices found.</td></tr>')
+        "".join(rows) if rows else ('<tr><td colspan="9">No devices found.</td></tr>')
     )
     site = escape(site_name)
     return f"""<!doctype html>
@@ -475,7 +489,8 @@ def render_site(
 <main>{navigation(csrf)}
 <p>Monitored devices reported by MobiVisor. Add devices from Discover
 to monitor them here.</p>
-<table><thead><tr><th>Device</th><th>Operating system</th><th>Agent version</th>
+<table><thead><tr><th>Device</th><th>Environment</th><th>Model</th>
+<th>Operating system</th><th>Agent version</th>
 <th>Last management update</th><th>Lookup time (UTC)</th>
 <th>Source</th><th>Action</th></tr></thead>
 <tbody>{body}</tbody></table></main></html>"""

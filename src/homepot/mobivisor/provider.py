@@ -40,6 +40,8 @@ class Inventory:
     source: str
     device_reported_at: datetime | None = None
     last_management_update: datetime | None = None
+    environment: str | None = None
+    model: str | None = None
 
 
 class DeviceProvider(Protocol):
@@ -71,9 +73,20 @@ def map_inventory(payload: object, device_id: str) -> Inventory:
         raise InvalidResponse
     os = payload.get("operating_system")
     version = payload.get("agent_version")
-    if any(value is not None and not isinstance(value, str) for value in (os, version)):
+    environment = payload.get("environment")
+    model = payload.get("model")
+    if any(
+        value is not None and not isinstance(value, str)
+        for value in (os, version, environment, model)
+    ):
         raise InvalidResponse
-    return Inventory(os, version, source="mobivisor_stub")
+    return Inventory(
+        os,
+        version,
+        source="mobivisor_stub",
+        environment=environment,
+        model=model,
+    )
 
 
 Transport = Callable[[str, dict[str, str], float], tuple[int, bytes]]
@@ -269,15 +282,25 @@ class MobiVisorDeviceProvider:
 
         operating_system: str | None = None
         agent_version: str | None = None
+        environment: str | None = None
+        model: str | None = None
+        raw_environment = payload.get("environment")
+        if raw_environment is not None and not isinstance(raw_environment, str):
+            raise InvalidResponse
+        environment = raw_environment
         if isinstance(status, dict):
             os_value = status.get("kernel_version")
             version_value = status.get("bor_secure_version_name")
+            model_value = status.get("device_model")
             if os_value is not None and not isinstance(os_value, str):
                 raise InvalidResponse
             if version_value is not None and not isinstance(version_value, str):
                 raise InvalidResponse
+            if model_value is not None and not isinstance(model_value, str):
+                raise InvalidResponse
             operating_system = os_value
             agent_version = version_value
+            model = model_value
 
         last_management_update = None
         raw_updated_at = payload.get("updatedAt")
@@ -301,4 +324,6 @@ class MobiVisorDeviceProvider:
             agent_version=agent_version,
             source="mobivisor",
             last_management_update=last_management_update,
+            environment=environment,
+            model=model,
         )
