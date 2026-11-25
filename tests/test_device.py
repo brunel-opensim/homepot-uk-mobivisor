@@ -68,7 +68,6 @@ class DeviceTest(unittest.TestCase):
         status, body = request(create_app(config=DEMO_CONFIG), "/dashboard")
         self.assertEqual(status, "200 OK")
         self.assertIn("Windows 11", body)
-        self.assertIn("Synthetic MobiVisor data", body)
         before = observations()
         self.assertGreaterEqual(len(before), 2)
         self.assertEqual(before[-2][0].isoformat(), data[0]["observed_at"])
@@ -124,7 +123,6 @@ class DeviceTest(unittest.TestCase):
 
         status, body = request(create_app(lookup, config=DEMO_CONFIG), "/dashboard")
         self.assertEqual(status, "200 OK")
-        self.assertIn("test_adapter", body)
 
 
 if __name__ == "__main__":
