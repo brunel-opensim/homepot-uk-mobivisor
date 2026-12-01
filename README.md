@@ -23,6 +23,31 @@ reset. MobiVisor action submission is deferred in the
 [roadmap](docs/roadmap.md). Add/remove only changes the local
 `devices.monitored` flag — it does not change MobiVisor.
 
+## Quick start
+
+For a fresh local database and demo run:
+
+```sh
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+cp .env.example .env
+# Edit .env: set HOMEPOT_SESSION_SECRET (openssl rand -hex 32)
+# and, for live data, HOMEPOT_MOBIVISOR_BASE_URL / HOMEPOT_MOBIVISOR_TOKEN
+set -a && . ./.env && set +a
+sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/001_initial.sql
+sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/002_last_management_update.sql
+sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/003_users.sql
+sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/migrations/004_environment_and_model.sql
+sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/seed/demo.sql
+sh scripts/with_project_db.sh python tools/add_user.py operator@example.com
+sh scripts/with_project_db.sh psql -X -v ON_ERROR_STOP=1 -f db/tests/initial_schema.sql
+sh scripts/with_project_db.sh python -m homepot.mobivisor.app
+```
+
+Then open http://127.0.0.1:8000/login. The wrapper keeps this project's PostgreSQL
+role/database isolated from HOMEPOT Client or other local backends.
+
 ## Install and run locally
 
 Install dependencies with `python -m pip install -r requirements.txt` in a
@@ -120,6 +145,7 @@ directly.
 | `HOMEPOT_LOG_DIR` | `logs` | Directory for the rotating log file. |
 | `HOMEPOT_MOBIVISOR_BASE_URL` | unset | Optional MobiVisor management API base URL. With a token, enables the live adapter and discovery. |
 | `HOMEPOT_MOBIVISOR_TOKEN` | unset | Optional bearer JWT for the live adapter. Keep this server-side. |
+| `HOMEPOT_MOBIVISOR_INSECURE_TLS` | `false` | Disable TLS certificate verification for the live adapter. Local demo only; the MobiVisor test certificate expired on 2026-12-01. |
 | `HOMEPOT_PROVIDER_TIMEOUT` | `10` | Timeout in seconds for live provider requests. |
 | `HOMEPOT_SESSION_SECRET` | required | At least 32 random characters used to sign login cookies. |
 | `HOMEPOT_SESSION_MAX_AGE` | `28800` | Login lifetime in seconds (default 8 hours). |
