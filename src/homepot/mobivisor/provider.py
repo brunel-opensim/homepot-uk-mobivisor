@@ -98,7 +98,6 @@ def list_mobivisor_devices(
     *,
     timeout: float = 10.0,
     transport: Transport | None = None,
-    verify_tls: bool = True,
 ) -> list[dict[str, object]]:
     """List devices from the MobiVisor management API.
 
@@ -107,10 +106,7 @@ def list_mobivisor_devices(
     should treat this as a best-effort discovery helper.
     """
     if transport is None:
-        if verify_tls:
-            transport = _default_transport
-        else:
-            transport = _insecure_default_transport
+        transport = _default_transport
     url = f"{base_url.rstrip('/')}/devices"
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
     try:
@@ -212,20 +208,11 @@ def _ssl_context() -> ssl.SSLContext | None:
     return None
 
 
-def _insecure_default_transport(
+def _default_transport(
     url: str, headers: dict[str, str], timeout: float
 ) -> tuple[int, bytes]:
-    return _default_transport(url, headers, timeout, verify=False)
-
-
-def _default_transport(
-    url: str, headers: dict[str, str], timeout: float, *, verify: bool = True
-) -> tuple[int, bytes]:
     request = Request(url, headers=headers)
-    if verify:
-        context = _ssl_context()
-    else:
-        context = ssl._create_unverified_context()
+    context = _ssl_context()
     try:
         with urlopen(request, timeout=timeout, context=context) as response:
             return response.getcode(), response.read()
@@ -249,17 +236,11 @@ class MobiVisorDeviceProvider:
         *,
         timeout: float = 10.0,
         transport: Transport | None = None,
-        verify_tls: bool = True,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.token = token
         self.timeout = timeout
-        if transport is not None:
-            self._transport = transport
-        elif verify_tls:
-            self._transport = _default_transport
-        else:
-            self._transport = _insecure_default_transport
+        self._transport = transport if transport is not None else _default_transport
 
     def __call__(self, device_id: str) -> Inventory:
         url = f"{self.base_url}/devices/{quote(device_id, safe='')}"

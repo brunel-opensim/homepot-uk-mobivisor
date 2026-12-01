@@ -19,7 +19,6 @@ class Config:
     log_dir: Path = Path("logs")
     mobivisor_base_url: str | None = None
     mobivisor_token: str | None = None
-    mobivisor_insecure_tls: bool = False
     provider_timeout: float = 10.0
     session_secret: str | None = None
     session_max_age: int = 8 * 60 * 60
@@ -39,15 +38,6 @@ def _env_float(name: str, default: str) -> float:
         return float(raw)
     except ValueError as exc:
         raise ConfigError(f"{name} must be a number") from exc
-
-
-def _env_bool(name: str, default: str = "false") -> bool:
-    raw = os.environ.get(name, default).strip().lower()
-    if raw in {"1", "true", "yes", "on"}:
-        return True
-    if raw in {"0", "false", "no", "off", ""}:
-        return False
-    raise ConfigError(f"{name} must be a boolean")
 
 
 def load_config() -> Config:
@@ -73,7 +63,6 @@ def load_config() -> Config:
         log_dir=Path(os.environ.get("HOMEPOT_LOG_DIR", "logs")),
         mobivisor_base_url=os.environ.get("HOMEPOT_MOBIVISOR_BASE_URL"),
         mobivisor_token=os.environ.get("HOMEPOT_MOBIVISOR_TOKEN"),
-        mobivisor_insecure_tls=_env_bool("HOMEPOT_MOBIVISOR_INSECURE_TLS"),
         provider_timeout=timeout,
         session_secret=session_secret,
         session_max_age=session_max_age,
