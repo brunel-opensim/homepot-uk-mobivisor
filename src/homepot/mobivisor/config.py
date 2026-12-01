@@ -1,5 +1,7 @@
 """Runtime settings for the local dashboard and integration API."""
 
+import base64
+import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -50,6 +52,28 @@ def _env_bool(name: str, default: str = "false") -> bool:
     raise ConfigError(f"{name} must be a boolean")
 
 
+def _decode_service_token(
+    raw_token: str | None, base_url: str | None
+) -> tuple[str | None, str | None]:
+    """Accept either a raw JWT or a Base64-encoded MobiVisor service token."""
+    if not raw_token:
+        return base_url, raw_token
+    try:
+        decoded = base64.b64decode(raw_token, validate=True)
+        payload = json.loads(decoded.decode("utf-8"))
+    except (ValueError, json.JSONDecodeError, UnicodeDecodeError):
+        return base_url, raw_token
+    if not isinstance(payload, dict):
+        return base_url, raw_token
+    token = payload.get("token")
+    url = payload.get("url")
+    if not isinstance(token, str) or not token:
+        return base_url, raw_token
+    if isinstance(url, str) and url and not base_url:
+        base_url = url
+    return base_url, token
+
+
 def load_config() -> Config:
     """Read settings from the environment, defaulting to the seeded demo values."""
     port = _env_int("HOMEPOT_PORT", "8000")
@@ -66,13 +90,16 @@ def load_config() -> Config:
         raise ConfigError(
             "HOMEPOT_SESSION_SECRET must be set to at least 32 characters"
         )
+    base_url = os.environ.get("HOMEPOT_MOBIVISOR_BASE_URL")
+    token = os.environ.get("HOMEPOT_MOBIVISOR_TOKEN")
+    base_url, token = _decode_service_token(token, base_url)
     return Config(
         site_slug=os.environ.get("HOMEPOT_SITE_SLUG", "demo-restaurant"),
         host=os.environ.get("HOMEPOT_HOST", "127.0.0.1"),
         port=port,
         log_dir=Path(os.environ.get("HOMEPOT_LOG_DIR", "logs")),
-        mobivisor_base_url=os.environ.get("HOMEPOT_MOBIVISOR_BASE_URL"),
-        mobivisor_token=os.environ.get("HOMEPOT_MOBIVISOR_TOKEN"),
+        mobivisor_base_url=base_url,
+        mobivisor_token=token,
         mobivisor_insecure_tls=_env_bool("HOMEPOT_MOBIVISOR_INSECURE_TLS"),
         provider_timeout=timeout,
         session_secret=session_secret,
