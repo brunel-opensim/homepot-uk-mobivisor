@@ -98,9 +98,8 @@ label it clearly as "management update", not "online".
 
 MobiVisor organises data by tenant/site, with a dedicated database per site.
 Access is scoped so a site admin/technician only sees that site's devices.
-URL prefixes distinguish tenants (e.g. `dealdio.*` vs `getfudo.*`), which
-maps to partners such as Dealdio and GetFudo and their brands (McDonald's,
-KFC, etc.).
+URL prefixes distinguish tenants (e.g. `dealdio.*`), which maps to the
+Dealdio pilot and its brands (McDonald's, KFC, etc.).
 
 Implications for this app:
 
