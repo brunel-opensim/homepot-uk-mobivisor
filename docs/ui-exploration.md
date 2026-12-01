@@ -94,7 +94,38 @@ We need MobiVisor to provide a reliable, quick status signal. Open questions:
 Until confirmed, keep `last_management_update` separate from connectivity and
 label it clearly as "management update", not "online".
 
-## 6. Tenant / organisation assignment (future)
+## 6. Tenant and site model (MobiVisor)
+
+MobiVisor organises data by tenant/site, with a dedicated database per site.
+Access is scoped so a site admin/technician only sees that site's devices.
+URL prefixes distinguish tenants (e.g. `dealdio.*` vs `getfudo.*`), which
+maps to partners such as Dealdio and GetFudo and their brands (McDonald's,
+KFC, etc.).
+
+Implications for this app:
+
+- **Subdomain-based tenant resolution (recommended):** derive the tenant/site
+  from the request host instead of a single `HOMEPOT_SITE_SLUG`.
+- **Per-tenant MobiVisor tokens:** discovery and lookup use a token scoped to
+  that tenant, so only that tenant's devices are visible.
+- **Data isolation:** keep one deployment but resolve tenant context per
+  request; alternatively run one instance per tenant if stricter isolation is
+  required.
+- **Device assignment:** tenant/org assignment may be owned by MobiVisor;
+  this app should mirror or reference it rather than duplicate authority.
+
+### 6.1 Proposed request flow
+
+```mermaid
+flowchart LR
+    Host[Request host] --> Tenant[Resolve tenant/site]
+    Tenant --> Token[Select tenant token]
+    Token --> Provider[MobiVisor adapter]
+    Provider --> DB[(Project PostgreSQL)]
+    DB --> UI[Dashboard for that tenant]
+```
+
+## 6. Tenant / organisation assignment (future) (legacy notes)
 
 Requirements to clarify with MobiVisor:
 
