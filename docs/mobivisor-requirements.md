@@ -53,7 +53,7 @@ Last updated: 2026-12-01
 
 ## Multi-tenant and tenant URLs
 
-- [ ] R-501 Confirm the tenant base URLs for each partner (Dealdio, GetFudo) and brands.
+- [ ] R-501 Confirm the tenant base URL for the Dealdio pilot (and any brands under it).
 - [ ] R-502 Confirm whether tokens are issued per tenant and how to request them.
 - [ ] R-503 Confirm whether one token can span multiple tenants or is strictly scoped.
 - [ ] R-504 Confirm how tenant identity is represented (subdomain only, JWT claim, or both).
