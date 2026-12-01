@@ -125,7 +125,59 @@ Implications for this app:
   `kernel_version`, `bor_secure_version_name`, and `device_model`, matching our
   current adapter mapping.
 
-### 6.2 Engineering implications
+### 6.2 Tenant resolver interface (sketch)
+
+Keep tenant resolution behind a small interface so local dev and production
+can use different strategies without changing provider or database code.
+
+```python
+from dataclasses import dataclass
+from typing import Protocol
+
+
+@dataclass(frozen=True)
+class TenantContext:
+    tenant: str          # e.g. "homepot-win"
+    site_slug: str       # local site slug, e.g. "live-restaurant"
+    base_url: str        # https://homepot-win.mobivisor.com
+    token: str           # tenant-scoped JWT
+
+
+class TenantResolver(Protocol):
+    def resolve(
+        self,
+        host: str,
+        headers: dict[str, str],
+        config: "Config",
+    ) -> TenantContext:
+        \"\"\"Return tenant context for the current request.\"\"\"
+        ...
+```
+
+Implementations:
+
+- `EnvDefaultTenantResolver` — uses `HOMEPOT_SITE_SLUG` and
+  `HOMEPOT_MOBIVISOR_BASE_URL` / `HOMEPOT_MOBIVISOR_TOKEN` (local dev).
+- `HostTenantResolver` — parses the tenant from the request host
+  (`<tenant>.mobivisor.com` or our own subdomain) and looks up token/base URL
+  in a tenant registry.
+- `HeaderTenantResolver` — reads `X-Tenant` for local/dev requests.
+
+Tenant registry (draft):
+
+- Environment: `HOMEPOT_TENANT_<NAME>_BASE_URL` and
+  `HOMEPOT_TENANT_<NAME>_TOKEN`.
+- Or a JSON file: `{"tenants": [{"name": "homepot-win", "site_slug": "...",
+  "base_url": "...", "token": "..."}]}`.
+
+Usage in the app:
+
+- `create_app` accepts a `TenantResolver`.
+- Each request resolves `TenantContext` and passes `base_url` / `token` to
+  the provider and `site_slug` to `observe_site`.
+- Tests keep using `EnvDefaultTenantResolver`.
+
+### 6.3 Engineering implications
 
 - Keep `HOMEPOT_MOBIVISOR_BASE_URL` as the tenant base URL (it already is).
 - Multi-tenant support means multiple base URLs/tokens, selected by tenant.
