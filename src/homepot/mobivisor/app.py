@@ -29,6 +29,7 @@ from .provider import (
     list_mobivisor_devices,
     lookup_demo_device,
 )
+from .tenant import EnvDefaultTenantResolver, TenantResolver
 
 logger = logging.getLogger("homepot.mobivisor.app")
 
@@ -549,7 +550,11 @@ def discover_devices(config: Config):
     return devices
 
 
-def create_app(lookup: DeviceProvider | None = None, config: Config | None = None):
+def create_app(
+    lookup: DeviceProvider | None = None,
+    config: Config | None = None,
+    tenant_resolver: TenantResolver | None = None,
+):
     config = config if config is not None else load_config()
     session_secret = config.session_secret
     if not session_secret or len(session_secret) < 32:
@@ -578,6 +583,17 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
         secure = environ.get("wsgi.url_scheme") == "https"
         cookies = read_cookies(environ)
         raw_session = cookies.get(SESSION_COOKIE_NAME, "")
+        resolver = (
+            tenant_resolver
+            if tenant_resolver is not None
+            else EnvDefaultTenantResolver()
+        )
+        tenant_context = resolver.resolve(
+            environ.get("HTTP_HOST", config.host),
+            {key: value for key, value in environ.items() if key.startswith("HTTP_")},
+            config,
+        )
+        resolved_site_slug = tenant_context.site_slug
         user_id = read_session(raw_session, secret)
 
         def html_response(status, body, response_cookies=None, extra_headers=None):
@@ -696,7 +712,7 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
                 ):
                     status, message = "403 Forbidden", "Invalid CSRF token"
                 else:
-                    site_slug = form.get("site", [config.site_slug])[0]
+                    site_slug = form.get("site", [resolved_site_slug])[0]
                     device_id = form.get("device_id", [""])[0]
                     name = form.get("name", [device_id])[0]
                     try:
@@ -736,7 +752,7 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
         elif method != "GET":
             status, message = "405 Method Not Allowed", "Use GET"
         elif api_history_name is not None:
-            site_slug = query.get("site", [config.site_slug])[0]
+            site_slug = query.get("site", [resolved_site_slug])[0]
             try:
                 site_name, _, history = observe_history(
                     config, site_slug, api_history_name
@@ -749,7 +765,7 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
             else:
                 observations = history
         elif api_collection or api_device_name is not None:
-            site_slug = query.get("site", [config.site_slug])[0]
+            site_slug = query.get("site", [resolved_site_slug])[0]
             try:
                 site_name, observations = observe_site(
                     lookup, config, site_slug, api_device_name
@@ -812,7 +828,7 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
                 else:
                     observations = devices
         elif device_history_name is not None:
-            site_slug = query.get("site", [config.site_slug])[0]
+            site_slug = query.get("site", [resolved_site_slug])[0]
             try:
                 site_name, _, history = observe_history(
                     config, site_slug, device_history_name
@@ -832,7 +848,7 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
         elif path == "/":
             return redirect_response(start_response, DASHBOARD_PATH)
         elif path == DASHBOARD_PATH:
-            site_slug = config.site_slug
+            site_slug = resolved_site_slug
             try:
                 site_name, observations = observe_site(lookup, config, site_slug)
             except SiteMissing:
@@ -878,7 +894,7 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
         elif path == "/discover":
             content_type = "text/html; charset=utf-8"
             body = (
-                render_discovery(observations, config.site_slug, csrf)
+                render_discovery(observations, resolved_site_slug, csrf)
                 if observations is not None
                 else render_error(message, csrf)
             )
@@ -886,7 +902,7 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
             content_type = "text/html; charset=utf-8"
             body = (
                 render_device_history(
-                    site_name or config.site_slug,
+                    site_name or resolved_site_slug,
                     device_history_name,
                     observations,
                     csrf,
@@ -897,7 +913,7 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
         elif observations is not None:
             content_type = "text/html; charset=utf-8"
             body = render_site(
-                site_name or config.site_slug, observations, config.site_slug, csrf
+                site_name or resolved_site_slug, observations, resolved_site_slug, csrf
             )
         else:
             content_type = "text/html; charset=utf-8"
