@@ -535,6 +535,7 @@ def discover_devices(config: Config):
         config.mobivisor_base_url,
         config.mobivisor_token,
         timeout=config.provider_timeout,
+        verify_tls=not config.mobivisor_insecure_tls,
     )
     with psycopg.connect("", connect_timeout=5) as conn:
         mapped = {
@@ -561,6 +562,7 @@ def create_app(lookup: DeviceProvider | None = None, config: Config | None = Non
                 config.mobivisor_base_url,
                 config.mobivisor_token,
                 timeout=config.provider_timeout,
+                verify_tls=not config.mobivisor_insecure_tls,
             )
         else:
 
