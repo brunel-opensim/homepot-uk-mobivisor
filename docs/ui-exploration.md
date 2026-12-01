@@ -114,6 +114,25 @@ Implications for this app:
 - **Device assignment:** tenant/org assignment may be owned by MobiVisor;
   this app should mirror or reference it rather than duplicate authority.
 
+### 6.1 MobiVisor contract (from API docs v1.5)
+
+- Multi-tenant: same server serves multiple tenants by separating data.
+- Tenant is encoded in the **subdomain**: `https://<tenant>.mobivisor.com/...`
+  (e.g. `https://homepot-win.mobivisor.com`).
+- Authorization uses a **tenant-scoped JWT** in `Authorization: Bearer <token>`.
+- Tokens can be restricted by route, IP, validity, and read/write/delete rights.
+- Device objects include `environment`, `updatedAt`, and `status` fields such as
+  `kernel_version`, `bor_secure_version_name`, and `device_model`, matching our
+  current adapter mapping.
+
+### 6.2 Engineering implications
+
+- Keep `HOMEPOT_MOBIVISOR_BASE_URL` as the tenant base URL (it already is).
+- Multi-tenant support means multiple base URLs/tokens, selected by tenant.
+- Local dev without a domain: use `HOMEPOT_SITE_SLUG` or a tenant env override
+  as the default tenant; production resolves tenant from host.
+- Our database site slug can be derived from the tenant host prefix or config.
+
 ### 6.1 Proposed request flow
 
 ```mermaid
