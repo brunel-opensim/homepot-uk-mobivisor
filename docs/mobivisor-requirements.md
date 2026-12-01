@@ -9,7 +9,7 @@ Statuses:
 - `[ ]` Open
 - `[x]` Answered, accepted, or implemented
 
-Last updated: 2026-11-26
+Last updated: 2026-12-01
 
 ## Currently verified
 
@@ -50,6 +50,15 @@ Last updated: 2026-11-26
 - [ ] R-303 Confirm why `lastActivityData.sessions` is empty.
 - [ ] R-304 Confirm why `lastRespondedCommand` is empty.
 - [ ] R-305 Confirm the trigger and update cadence for `updatedAt`.
+
+## Multi-tenant and tenant URLs
+
+- [ ] R-501 Confirm the tenant base URLs for each partner (Dealdio, GetFudo) and brands.
+- [ ] R-502 Confirm whether tokens are issued per tenant and how to request them.
+- [ ] R-503 Confirm whether one token can span multiple tenants or is strictly scoped.
+- [ ] R-504 Confirm how tenant identity is represented (subdomain only, JWT claim, or both).
+- [ ] R-505 Confirm whether device assignment to organisations/tenants is owned by MobiVisor.
+- [ ] R-506 Confirm whether a read-only status endpoint or tenant summary is available.
 
 ## Deferred features
 
