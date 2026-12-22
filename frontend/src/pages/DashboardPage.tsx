@@ -30,13 +30,7 @@ const DEVICE_TYPE_CHIPS: DeviceTypeFilter[] = [
   "Customer Display",
 ];
 
-const INACTIVITY_OPTIONS = [
-  { label: "Inactivity: 30 min", minutes: 30 },
-  { label: "Inactivity: 60 min", minutes: 60 },
-  { label: "Inactivity: 120 min", minutes: 120 },
-  { label: "Inactivity: 24 h", minutes: 24 * 60 },
-];
-
+const DEFAULT_INACTIVITY_MINUTES = 120;
 const PAGE_SIZE = 10;
 
 function statusBadgeMeta(status: DeviceStatusKind): {
@@ -67,12 +61,10 @@ export function DashboardPage({
   const [fetchError, setFetchError] = useState<string>("");
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
-  const [globalSearch, setGlobalSearch] = useState<string>("");
-  const [deviceSearch, setDeviceSearch] = useState<string>("");
+  const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedSite, setSelectedSite] = useState<string>("all");
   const [kpiFilter, setKpiFilter] = useState<KpiFilter>("all");
   const [typeFilter, setTypeFilter] = useState<DeviceTypeFilter>("All types");
-  const [inactivityMinutes, setInactivityMinutes] = useState<number>(120);
   const [page, setPage] = useState<number>(1);
 
   const [healthDevice, setHealthDevice] = useState<DeviceObservation | null>(
@@ -128,7 +120,7 @@ export function DashboardPage({
     let semiActive = 0;
     let inactive = 0;
     for (const dev of devices) {
-      const kind = classifyDeviceStatus(dev, inactivityMinutes, nowMs);
+      const kind = classifyDeviceStatus(dev, DEFAULT_INACTIVITY_MINUTES, nowMs);
       if (kind === "online") active += 1;
       else if (kind === "semi_active") semiActive += 1;
       else if (kind === "inactive") inactive += 1;
@@ -139,14 +131,29 @@ export function DashboardPage({
       semiActive,
       inactive,
     };
-  }, [devices, inactivityMinutes, nowMs]);
+  }, [devices, nowMs]);
+
+  const typeCounts = useMemo(() => {
+    const map: Record<DeviceTypeFilter, number> = {
+      "All types": devices.length,
+      "Ordering POS": 0,
+      "Kitchen Display": 0,
+      "Customer Display": 0,
+    };
+    for (const dev of devices) {
+      const kind = inferDeviceType(dev);
+      if (kind === "Ordering POS") map["Ordering POS"] += 1;
+      else if (kind === "Kitchen Display") map["Kitchen Display"] += 1;
+      else if (kind === "Customer Display") map["Customer Display"] += 1;
+    }
+    return map;
+  }, [devices]);
 
   const filteredDevices = useMemo(() => {
-    const q1 = globalSearch.trim().toLowerCase();
-    const q2 = deviceSearch.trim().toLowerCase();
+    const q = searchQuery.trim().toLowerCase();
 
     return devices.filter((dev) => {
-      const kind = classifyDeviceStatus(dev, inactivityMinutes, nowMs);
+      const kind = classifyDeviceStatus(dev, DEFAULT_INACTIVITY_MINUTES, nowMs);
       if (kpiFilter === "active" && kind !== "online") return false;
       if (kpiFilter === "semi_active" && kind !== "semi_active") return false;
       if (kpiFilter === "inactive" && kind !== "inactive") return false;
@@ -159,30 +166,23 @@ export function DashboardPage({
         return false;
       }
 
-      const haystack = [
-        dev.name,
-        dev.device_id,
-        dev.model || "",
-        dev.operating_system || "",
-        dev.environment || "",
-        devType,
-      ]
-        .join(" ")
-        .toLowerCase();
+      if (q) {
+        const haystack = [
+          dev.name,
+          dev.device_id,
+          dev.model || "",
+          dev.operating_system || "",
+          dev.environment || "",
+          devType,
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
 
-      if (q1 && !haystack.includes(q1)) return false;
-      if (q2 && !haystack.includes(q2)) return false;
       return true;
     });
-  }, [
-    devices,
-    globalSearch,
-    deviceSearch,
-    kpiFilter,
-    typeFilter,
-    inactivityMinutes,
-    nowMs,
-  ]);
+  }, [devices, searchQuery, kpiFilter, typeFilter, nowMs]);
 
   const totalPages = Math.max(1, Math.ceil(filteredDevices.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -191,7 +191,7 @@ export function DashboardPage({
 
   useEffect(() => {
     setPage(1);
-  }, [globalSearch, deviceSearch, kpiFilter, typeFilter, inactivityMinutes]);
+  }, [searchQuery, kpiFilter, typeFilter]);
 
   const apiConnected =
     !fetchError && (data ? data.api_connection.connected : true);
@@ -225,14 +225,127 @@ export function DashboardPage({
 
   return (
     <div className="dash-shell">
-      <div className="dash-container">
+      <header className="dash-topbar">
+        <div className="dash-container dash-topbar-inner">
+          <div className="topbar-left">
+            <div className="topbar-brand" aria-label="HOMEPOT UK">
+              <span className="brand-mark" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 28 28" fill="none">
+                  <rect
+                    x="3"
+                    y="4.5"
+                    width="22"
+                    height="15.5"
+                    rx="2.5"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d="M10 23.5H18M14 20V23.5"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M8.5 13.5L12 10L15 12.5L19.5 8.5"
+                    stroke="#60A5FA"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+              <span className="brand-name">HOMEPOT UK</span>
+            </div>
+
+            <div className="search-input-wrap topbar-search">
+              <span className="search-icon" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                  <circle
+                    cx="11"
+                    cy="11"
+                    r="7"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d="M20 20L16.2 16.2"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>
+              <input
+                type="search"
+                className="search-input"
+                placeholder="Search devices"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Search devices"
+              />
+            </div>
+
+            <select
+              className="site-select"
+              value={selectedSite}
+              onChange={(e) => setSelectedSite(e.target.value)}
+              aria-label="Filter by restaurant site"
+            >
+              <option value="all">All restaurant sites</option>
+              <option value={data?.site.slug || "demo-restaurant"}>
+                {siteTitle}
+              </option>
+            </select>
+          </div>
+
+          <div className="topbar-right">
+            <button
+              type="button"
+              className="bell-btn"
+              aria-label="Notifications"
+              title="Monitoring active"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M15 17H5L6.4 15.2C6.8 14.7 7 14.1 7 13.4V10C7 7.2 9.2 5 12 5C14.8 5 17 7.2 17 10V13.4C17 14.1 17.2 14.7 17.6 15.2L19 17H15ZM10 19C10.5 19.9 11.2 20.5 12 20.5C12.8 20.5 13.5 19.9 14 19"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span className="bell-dot" aria-hidden="true" />
+            </button>
+            <div className="user-chip">
+              <div className="user-avatar" aria-hidden="true">
+                {(username || "A").slice(0, 1).toUpperCase()}
+              </div>
+              <div className="user-meta">
+                <span className="user-name">{username || "admin"}</span>
+                <span className="user-role">Administrator · EN</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn-pill btn-outline signout-btn"
+              onClick={() => void handleSignOut()}
+              disabled={loggingOut}
+            >
+              {loggingOut ? "Signing out…" : "Log out"}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="dash-container dash-main">
         {apiConnected ? (
           <div className="api-strip api-strip-ok" role="status">
             <div className="api-strip-left">
               <span className="strip-dot strip-dot-ok" aria-hidden="true" />
               <span className="strip-text-ok">
                 <strong>MobiVisor Site API connected successfully</strong> ·{" "}
-                {displayBaseUrl}
+                <span className="strip-url">{displayBaseUrl}</span>
               </span>
             </div>
             <div className="api-strip-right">
@@ -248,7 +361,21 @@ export function DashboardPage({
                 onClick={() => void loadDashboard(true)}
                 disabled={refreshing}
               >
-                ↻
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  className={refreshing ? "spin-svg" : ""}
+                >
+                  <path
+                    d="M21 12A9 9 0 1 1 18.36 5.64L21 8M21 3V8H16"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
               </button>
             </div>
           </div>
@@ -275,73 +402,13 @@ export function DashboardPage({
             </button>
           </div>
         )}
-      </div>
 
-      <header className="dash-topbar">
-        <div className="dash-container dash-topbar-inner">
-          <div className="topbar-left">
-            <div className="search-input-wrap topbar-search">
-              <input
-                type="search"
-                className="search-input"
-                placeholder="Search devices, apps, policies…"
-                value={globalSearch}
-                onChange={(e) => setGlobalSearch(e.target.value)}
-                aria-label="Search devices, apps, policies"
-              />
-              <span className="search-icon" aria-hidden="true">
-                ⌕
-              </span>
-            </div>
-
-            <select
-              className="site-select"
-              value={selectedSite}
-              onChange={(e) => setSelectedSite(e.target.value)}
-              aria-label="Filter by restaurant site"
-            >
-              <option value="all">All restaurant sites</option>
-              <option value={data?.site.slug || "demo-restaurant"}>
-                {siteTitle}
-              </option>
-            </select>
-          </div>
-
-          <div className="topbar-right">
-            <button
-              type="button"
-              className="bell-btn"
-              aria-label="Notifications"
-              title="Read-only monitoring active"
-            >
-              🔔
-            </button>
-            <div className="user-chip">
-              <div className="user-avatar" aria-hidden="true">
-                {(username || "A").slice(0, 1).toUpperCase()}
-              </div>
-              <div className="user-meta">
-                <span className="user-name">{username || "admin"}</span>
-                <span className="user-role">Administrator · EN</span>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="btn-pill btn-outline signout-btn"
-              onClick={() => void handleSignOut()}
-              disabled={loggingOut}
-            >
-              {loggingOut ? "Signing out…" : "Log out"}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="dash-container dash-main">
         <div className="dash-title-row">
           <div>
             <nav className="breadcrumb" aria-label="Breadcrumb">
-              Dashboard
+              <span className="breadcrumb-pill">Dashboard</span>
+              <span aria-hidden="true"> / </span>
+              <span>Devices</span>
             </nav>
             <h1 className="dash-title">
               {tenantTitle} · {siteTitle}
@@ -353,7 +420,23 @@ export function DashboardPage({
             onClick={() => void loadDashboard(true)}
             disabled={refreshing}
           >
-            {refreshing ? "↻ Refreshing…" : "↻ Refresh data"}
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              className={refreshing ? "spin-svg" : ""}
+              aria-hidden="true"
+            >
+              <path
+                d="M21 12A9 9 0 1 1 18.36 5.64L21 8M21 3V8H16"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            {refreshing ? "Refreshing…" : "Refresh data"}
           </button>
         </div>
 
@@ -363,7 +446,28 @@ export function DashboardPage({
             className={`kpi-card ${kpiFilter === "all" ? "kpi-card-selected" : ""}`}
             onClick={() => setKpiFilter("all")}
           >
-            <div className="kpi-label">Total</div>
+            <div className="kpi-top">
+              <span className="kpi-label">Total devices</span>
+              <span className="kpi-icon kpi-icon-total" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                  <rect
+                    x="3"
+                    y="4"
+                    width="18"
+                    height="12"
+                    rx="2"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d="M8 20H16M12 16V20"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>
+            </div>
             <div className="kpi-body">
               <span className="kpi-value kpi-total">{counts.total}</span>
               <span className="kpi-bar-track">
@@ -382,7 +486,20 @@ export function DashboardPage({
               setKpiFilter((prev) => (prev === "active" ? "all" : "active"))
             }
           >
-            <div className="kpi-label">Active</div>
+            <div className="kpi-top">
+              <span className="kpi-label">Active</span>
+              <span className="kpi-icon kpi-icon-active" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M5 13L9 17L19 7"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+            </div>
             <div className="kpi-body">
               <span className="kpi-value kpi-active">{counts.active}</span>
               <span className="kpi-bar-track">
@@ -403,7 +520,26 @@ export function DashboardPage({
               )
             }
           >
-            <div className="kpi-label">Semi active</div>
+            <div className="kpi-top">
+              <span className="kpi-label">Semi active</span>
+              <span className="kpi-icon kpi-icon-semi" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                  <circle
+                    cx="12"
+                    cy="12"
+                    r="8"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d="M12 8V12L14.5 13.5"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>
+            </div>
             <div className="kpi-body">
               <span className="kpi-value kpi-semi">{counts.semiActive}</span>
               <span className="kpi-bar-track">
@@ -422,7 +558,26 @@ export function DashboardPage({
               setKpiFilter((prev) => (prev === "inactive" ? "all" : "inactive"))
             }
           >
-            <div className="kpi-label">Inactive</div>
+            <div className="kpi-top">
+              <span className="kpi-label">Inactive</span>
+              <span className="kpi-icon kpi-icon-inactive" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M12 8V13M12 16.5H12.01"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
+                  <circle
+                    cx="12"
+                    cy="12"
+                    r="9"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  />
+                </svg>
+              </span>
+            </div>
             <div className="kpi-body">
               <span className="kpi-value kpi-inactive">{counts.inactive}</span>
               <span className="kpi-bar-track">
@@ -435,21 +590,7 @@ export function DashboardPage({
           </button>
         </section>
 
-        <section className="filter-bar" aria-label="Filter devices">
-          <div className="search-input-wrap filter-search">
-            <input
-              type="search"
-              className="search-input"
-              placeholder="Search devices…"
-              value={deviceSearch}
-              onChange={(e) => setDeviceSearch(e.target.value)}
-              aria-label="Search devices"
-            />
-            <span className="search-icon" aria-hidden="true">
-              ⌕
-            </span>
-          </div>
-
+        <section className="filter-bar" aria-label="Filter devices by type">
           <div className="chip-group" role="group" aria-label="Device types">
             {DEVICE_TYPE_CHIPS.map((chip) => (
               <button
@@ -460,23 +601,21 @@ export function DashboardPage({
                 }`}
                 onClick={() => setTypeFilter(chip)}
               >
-                {chip}
+                <span>{chip}</span>
+                <span
+                  className={`chip-count ${
+                    typeFilter === chip ? "chip-count-active" : ""
+                  }`}
+                >
+                  {typeCounts[chip]}
+                </span>
               </button>
             ))}
           </div>
-
-          <select
-            className="inactivity-select"
-            value={inactivityMinutes}
-            onChange={(e) => setInactivityMinutes(Number(e.target.value))}
-            aria-label="Inactivity threshold"
-          >
-            {INACTIVITY_OPTIONS.map((opt) => (
-              <option key={opt.minutes} value={opt.minutes}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+          <span className="filter-summary">
+            {filteredDevices.length}{" "}
+            {filteredDevices.length === 1 ? "device" : "devices"} shown
+          </span>
         </section>
 
         <section className="table-card">
@@ -510,7 +649,7 @@ export function DashboardPage({
                   pageDevices.map((dev, index) => {
                     const statusKind = classifyDeviceStatus(
                       dev,
-                      inactivityMinutes,
+                      DEFAULT_INACTIVITY_MINUTES,
                       nowMs
                     );
                     const badge = statusBadgeMeta(statusKind);
@@ -518,15 +657,44 @@ export function DashboardPage({
                     return (
                       <tr key={dev.device_db_id || dev.device_id}>
                         <td>
-                          <button
-                            type="button"
-                            className="device-name-link"
-                            onClick={() => setMonitorDevice(dev)}
-                          >
-                            {dev.name}
-                          </button>
-                          <div className="device-subline">
-                            {dev.operating_system || "Unknown OS"} · {devType}
+                          <div className="device-cell">
+                            <span className="device-avatar" aria-hidden="true">
+                              <svg
+                                width="15"
+                                height="15"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                              >
+                                <rect
+                                  x="3"
+                                  y="4"
+                                  width="18"
+                                  height="12"
+                                  rx="2"
+                                  stroke="currentColor"
+                                  strokeWidth="1.9"
+                                />
+                                <path
+                                  d="M8 20H16M12 16V20"
+                                  stroke="currentColor"
+                                  strokeWidth="1.9"
+                                  strokeLinecap="round"
+                                />
+                              </svg>
+                            </span>
+                            <div>
+                              <button
+                                type="button"
+                                className="device-name-link"
+                                onClick={() => setMonitorDevice(dev)}
+                              >
+                                {dev.name}
+                              </button>
+                              <div className="device-subline">
+                                {dev.operating_system || "Unknown OS"} ·{" "}
+                                {devType}
+                              </div>
+                            </div>
                           </div>
                         </td>
                         <td>{dev.model || "Unknown"}</td>
@@ -545,7 +713,7 @@ export function DashboardPage({
                             nowMs
                           )}
                         </td>
-                        <td>—</td>
+                        <td className="muted-cell">—</td>
                         <td>
                           <button
                             type="button"
@@ -621,7 +789,7 @@ export function DashboardPage({
       {healthDevice ? (
         <HealthCheckModal
           device={healthDevice}
-          inactivityMinutes={inactivityMinutes}
+          inactivityMinutes={DEFAULT_INACTIVITY_MINUTES}
           syncedAt={syncedAt}
           onClose={() => setHealthDevice(null)}
           onOpenMonitor={(dev) => {
