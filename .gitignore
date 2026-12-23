@@ -11,3 +11,7 @@ build/
 !.env.example
 logs/*
 !logs/.gitkeep
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+local.env
