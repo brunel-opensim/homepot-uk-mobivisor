@@ -57,7 +57,6 @@ export function LoginPage({
   const [rememberUrl, setRememberUrl] = useState<boolean>(initial.remember);
   const [csrfToken, setCsrfToken] = useState<string>(initialCsrfToken);
   const [errorMessage, setErrorMessage] = useState<string>("");
-  const [isPreviewError, setIsPreviewError] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [signedInUrl, setSignedInUrl] = useState<string | null>(null);
 
@@ -89,24 +88,12 @@ export function LoginPage({
     persistRememberedUrl(normalized || loginUrl.trim(), checked);
   }
 
-  function handleTogglePreviewError() {
-    if (isPreviewError) {
-      setIsPreviewError(false);
-      setErrorMessage("");
-      return;
-    }
-    setIsPreviewError(true);
-    setErrorMessage(URL_ERROR_MESSAGE);
-  }
-
   function handleDismissError() {
-    setIsPreviewError(false);
     setErrorMessage("");
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setIsPreviewError(false);
     setErrorMessage("");
 
     const normalizedUrl = normalizeLoginUrl(loginUrl);
@@ -179,29 +166,29 @@ export function LoginPage({
         <div className="login-header">
           <div className="login-icon" aria-hidden="true">
             <svg
-              width="48"
-              height="48"
-              viewBox="0 0 48 48"
+              width="28"
+              height="28"
+              viewBox="0 0 28 28"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
             >
               <rect
-                x="6"
-                y="9"
-                width="36"
-                height="25"
-                rx="3"
-                stroke="#9E9E9E"
-                strokeWidth="2"
+                x="3"
+                y="4.5"
+                width="22"
+                height="15.5"
+                rx="2.5"
+                stroke="#1E293B"
+                strokeWidth="1.8"
               />
               <path
-                d="M17 40H31M24 34V40"
-                stroke="#9E9E9E"
-                strokeWidth="2"
+                d="M10 23.5H18M14 20V23.5"
+                stroke="#1E293B"
+                strokeWidth="1.8"
                 strokeLinecap="round"
               />
               <path
-                d="M15 23L20.5 18L25 22L33 15"
+                d="M8.5 13.5L12 10L15 12.5L19.5 8.5"
                 stroke="#1976D2"
                 strokeWidth="2"
                 strokeLinecap="round"
@@ -210,33 +197,11 @@ export function LoginPage({
             </svg>
           </div>
 
+          <span className="login-eyebrow">HOMEPOT UK · MobiVisor</span>
+
           <h1 id="login-title" className="login-title">
             Restaurant Device Dashboard
           </h1>
-
-          <span className="readonly-badge">
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M2 12C4.5 7.5 8 5.5 12 5.5C16 5.5 19.5 7.5 22 12C19.5 16.5 16 18.5 12 18.5C8 18.5 4.5 16.5 2 12Z"
-                stroke="currentColor"
-                strokeWidth="2"
-              />
-              <circle
-                cx="12"
-                cy="12"
-                r="3"
-                stroke="currentColor"
-                strokeWidth="2"
-              />
-            </svg>
-            Read-only
-          </span>
         </div>
 
         {signedInUrl && !errorMessage ? (
@@ -251,19 +216,37 @@ export function LoginPage({
             <label htmlFor="login-url" className="field-label">
               Login URL (MobiVisor URL)
             </label>
-            <input
-              id="login-url"
-              name="login_url"
-              type="text"
-              inputMode="url"
-              autoComplete="url"
-              className="field-input"
-              placeholder={DEFAULT_PLACEHOLDER_URL}
-              value={loginUrl}
-              onChange={(event) => setLoginUrl(event.target.value)}
-              aria-describedby="login-url-help"
-              required
-            />
+            <div className="input-shell">
+              <span className="input-leading-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <circle
+                    cx="12"
+                    cy="12"
+                    r="9"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  />
+                  <path
+                    d="M3.6 9H20.4M3.6 15H20.4M12 3C14.5 5.6 15.8 8.7 15.8 12C15.8 15.3 14.5 18.4 12 21M12 3C9.5 5.6 8.2 8.7 8.2 12C8.2 15.3 9.5 18.4 12 21"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                  />
+                </svg>
+              </span>
+              <input
+                id="login-url"
+                name="login_url"
+                type="text"
+                inputMode="url"
+                autoComplete="url"
+                className="field-input field-input-with-icon"
+                placeholder={DEFAULT_PLACEHOLDER_URL}
+                value={loginUrl}
+                onChange={(event) => setLoginUrl(event.target.value)}
+                aria-describedby="login-url-help"
+                required
+              />
+            </div>
             <p id="login-url-help" className="field-help">
               Your MobiVisor site address. Data is read from here.
             </p>
@@ -273,30 +256,68 @@ export function LoginPage({
             <label htmlFor="login-username" className="field-label">
               Username
             </label>
-            <input
-              id="login-username"
-              name="username"
-              type="text"
-              autoComplete="username"
-              className="field-input"
-              placeholder="admin"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              required
-            />
+            <div className="input-shell">
+              <span className="input-leading-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <circle
+                    cx="12"
+                    cy="8.5"
+                    r="3.8"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  />
+                  <path
+                    d="M5 19.5C5.9 16.4 8.6 14.5 12 14.5C15.4 14.5 18.1 16.4 19 19.5"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>
+              <input
+                id="login-username"
+                name="username"
+                type="text"
+                autoComplete="username"
+                className="field-input field-input-with-icon"
+                placeholder="admin"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                required
+              />
+            </div>
           </div>
 
           <div className="field-group">
             <label htmlFor="login-password" className="field-label">
               Password
             </label>
-            <div className="password-wrapper">
+            <div className="input-shell">
+              <span className="input-leading-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <rect
+                    x="5"
+                    y="10.5"
+                    width="14"
+                    height="9.5"
+                    rx="2.2"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  />
+                  <path
+                    d="M8.5 10.5V7.8C8.5 5.8 10 4.2 12 4.2C14 4.2 15.5 5.8 15.5 7.8V10.5"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>
               <input
                 id="login-password"
                 name="password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
-                className="field-input password-input"
+                className="field-input field-input-with-icon password-input"
                 placeholder="••••••••"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
@@ -307,8 +328,34 @@ export function LoginPage({
                 className="password-toggle"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
+                title={showPassword ? "Hide password" : "Show password"}
               >
-                {showPassword ? "Hide" : "Show"}
+                {showPassword ? (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                    <path
+                      d="M3 3L21 21M10.6 10.6C10.2 11 10 11.5 10 12C10 13.1 10.9 14 12 14C12.5 14 13 13.8 13.4 13.4M9.9 5.3C10.6 5.1 11.3 5 12 5C16.5 5 20 8 22 12C21.2 13.6 20.1 15 18.8 16.1M14.1 18.7C13.4 18.9 12.7 19 12 19C7.5 19 4 16 2 12C3.1 9.8 4.7 8 6.7 6.8"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                ) : (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                    <path
+                      d="M2 12C4.5 7.5 8 5.5 12 5.5C16 5.5 19.5 7.5 22 12C19.5 16.5 16 18.5 12 18.5C8 18.5 4.5 16.5 2 12Z"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                    />
+                    <circle
+                      cx="12"
+                      cy="12"
+                      r="3"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                    />
+                  </svg>
+                )}
               </button>
             </div>
           </div>
@@ -328,7 +375,19 @@ export function LoginPage({
             className="signin-button"
             disabled={submitting}
           >
-            {submitting ? "Signing in…" : "Sign in"}
+            {submitting ? (
+              <>
+                <span className="btn-spinner" aria-hidden="true" />
+                Signing in…
+              </>
+            ) : (
+              <>
+                Sign in
+                <span className="btn-arrow" aria-hidden="true">
+                  →
+                </span>
+              </>
+            )}
           </button>
         </form>
 
@@ -340,7 +399,7 @@ export function LoginPage({
             onClick={handleDismissError}
           >
             <span className="error-mark" aria-hidden="true">
-              ✗
+              !
             </span>
             <span className="error-text">{errorMessage}</span>
             <button
@@ -356,20 +415,6 @@ export function LoginPage({
             </button>
           </div>
         ) : null}
-
-        <div className="login-footer">
-          <button
-            type="button"
-            className="preview-error-link"
-            onClick={handleTogglePreviewError}
-          >
-            {isPreviewError ? "Hide error state" : "Preview error state"}
-          </button>
-          <p className="footer-caption">
-            Uses the existing MobiVisor sign-in. This dashboard never changes
-            devices.
-          </p>
-        </div>
       </section>
     </main>
   );
